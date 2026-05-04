@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { MapCanvas } from "@/components/map-canvas";
+import { MediaImage } from "@/components/media-image";
 import { Hotel, hotels } from "@/lib/travel-data";
 import {
   buildDayTimeline,
@@ -427,6 +427,14 @@ export function TravelPlanner() {
     );
   };
 
+  const handleTourPreview = (hotelId: string, tourId: string) => {
+    setSelectedHotelId(hotelId);
+    setSelectedHotelIds((current) =>
+      current.includes(hotelId) ? current : [...current, hotelId]
+    );
+    setExpandedTourId(tourId);
+  };
+
   const handleAddTour = (hotelId: string, tourId: string) => {
     setSelectedHotelIds((current) =>
       current.includes(hotelId) ? current : [...current, hotelId]
@@ -561,9 +569,11 @@ export function TravelPlanner() {
                 <div className="hotel-card-top">
                   <div className="hotel-card-main">
                     <div className="hotel-order">{index + 1}</div>
-                    <Image
+                    <MediaImage
                       alt={summary.hotel.city}
                       className="hotel-thumb"
+                      fallbackIcon="Stay"
+                      fallbackLabel={summary.hotel.city}
                       height={56}
                       src={summary.hotel.image}
                       width={56}
@@ -697,8 +707,10 @@ export function TravelPlanner() {
             <MapCanvas
               activeHotel={activeHotel}
               activeHotelId={selectedHotelId}
+              activeTourId={expandedTourId}
               hotels={hotels}
               onHotelSelect={handleHotelSelect}
+              onTourPreview={handleTourPreview}
               previewImages={previewImages}
               transportMode={transportMode}
               routeLegs={routeLegs}
@@ -727,9 +739,11 @@ export function TravelPlanner() {
               </div>
 
               <div className="detail-hero">
-                <Image
+                <MediaImage
                   alt={activeHotel.city}
                   className="detail-image"
+                  fallbackIcon="Stay"
+                  fallbackLabel={activeHotel.city}
                   height={240}
                   src={activeHotel.image}
                   width={480}
@@ -764,9 +778,11 @@ export function TravelPlanner() {
                       }`}
                       onClick={() => setExpandedTourId((current) => (current === tour.id ? null : tour.id))}
                     >
-                      <Image
+                      <MediaImage
                         alt={tour.name}
                         className="tour-card-image"
+                        fallbackIcon="Tour"
+                        fallbackLabel={tour.name}
                         height={164}
                         src={tour.image}
                         width={280}
@@ -791,7 +807,7 @@ export function TravelPlanner() {
                             }}
                             type="button"
                           >
-                            {isAdded ? "Added" : "Add to itinerary"}
+                            {isAdded ? "Added" : "Add"}
                           </button>
                           <button
                             className="ghost-button secondary-inline"
@@ -914,9 +930,11 @@ export function TravelPlanner() {
               ×
             </button>
 
-            <Image
+            <MediaImage
               alt={expandedTour.name}
               className="tour-detail-hero"
+              fallbackIcon="Tour"
+              fallbackLabel={expandedTour.name}
               height={380}
               src={expandedTour.image}
               width={960}
@@ -973,9 +991,11 @@ export function TravelPlanner() {
                     .slice(0, 5)
                     .map((image, index) => (
                       <div key={`${expandedTour.id}-${index}`} className="tour-gallery-frame">
-                        <Image
+                        <MediaImage
                           alt={`${expandedTour.name} gallery ${index + 1}`}
                           className="tour-gallery-image"
+                          fallbackIcon="View"
+                          fallbackLabel={expandedTour.name}
                           height={128}
                           src={image}
                           width={180}
