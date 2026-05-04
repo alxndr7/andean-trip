@@ -46,6 +46,33 @@ function getHotelPreviewImages(hotel: Hotel) {
   return uniqueImages.slice(0, 3);
 }
 
+function buildTourJourney(tour: Hotel["tours"][number], hotel: Hotel) {
+  return [
+    `Departure from ${hotel.name}`,
+    tour.type === "Full day"
+      ? `Main experience: ${tour.name} with guided highlights`
+      : `Main activity: ${tour.name} at a slower half-day rhythm`,
+    `Return to ${hotel.city} hotel base`
+  ];
+}
+
+function buildTourTags(tour: Hotel["tours"][number], hotel: Hotel) {
+  const tags = [];
+
+  if (hotel.altitude) {
+    tags.push(hotel.altitude);
+  }
+
+  if (tour.durationHours >= 8) {
+    tags.push("High energy");
+  } else {
+    tags.push("Easy pace");
+  }
+
+  tags.push(hotel.bestFor);
+  return tags.slice(0, 3);
+}
+
 export function TravelPlanner() {
   const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
   const [selectedHotelIds, setSelectedHotelIds] = useState<string[]>([]);
@@ -55,6 +82,7 @@ export function TravelPlanner() {
     buildFallbackLegs(hotels, [])
   );
   const [transportMode, setTransportMode] = useState<TransportMode>("auto");
+  const [expandedTourId, setExpandedTourId] = useState<string | null>(null);
   const [totalHours, setTotalHours] = useState(0);
   const [totalDays, setTotalDays] = useState(0);
 
@@ -180,6 +208,29 @@ export function TravelPlanner() {
 
   const activeHotel = selectedHotelId ? getHotelById(hotels, selectedHotelId) ?? null : null;
   const activeHotelTourIds = new Set(activeHotel ? itinerary[activeHotel.id] ?? [] : []);
+  const expandedTour =
+    activeHotel && expandedTourId
+      ? activeHotel.tours.find((tour) => tour.id === expandedTourId) ?? null
+      : null;
+
+  useEffect(() => {
+    if (!expandedTourId) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setExpandedTourId(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [expandedTourId]);
+
+  useEffect(() => {
+    setExpandedTourId(null);
+  }, [selectedHotelId]);
 
   const suggestions = useMemo<PlannerSuggestions>(() => {
     if (!activeHotel) {
@@ -555,9 +606,16 @@ export function TravelPlanner() {
               <div className="tour-catalog">
                 {activeHotel.tours.map((tour) => {
                   const isAdded = activeHotelTourIds.has(tour.id);
+                  const isExpanded = expandedTourId === tour.id;
 
                   return (
-                    <article key={tour.id} className={`tour-card ${isAdded ? "is-added" : ""}`}>
+                    <article
+                      key={tour.id}
+                      className={`tour-card ${isAdded ? "is-added" : ""} ${
+                        isExpanded ? "is-expanded" : ""
+                      }`}
+                      onClick={() => setExpandedTourId((current) => (current === tour.id ? null : tour.id))}
+                    >
                       <Image
                         alt={tour.name}
                         className="tour-card-image"
@@ -575,14 +633,29 @@ export function TravelPlanner() {
                           <span>{tour.tags.join(" · ")}</span>
                         </div>
                         <p>{tour.description}</p>
-                        <button
-                          className={`primary-button ${isAdded ? "is-disabled" : ""}`}
-                          disabled={isAdded}
-                          onClick={() => handleAddTour(activeHotel.id, tour.id)}
-                          type="button"
-                        >
-                          {isAdded ? "Added" : "Add to itinerary"}
-                        </button>
+                        <div className="tour-card-actions">
+                          <button
+                            className={`primary-button ${isAdded ? "is-disabled" : ""}`}
+                            disabled={isAdded}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleAddTour(activeHotel.id, tour.id);
+                            }}
+                            type="button"
+                          >
+                            {isAdded ? "Added" : "Add to itinerary"}
+                          </button>
+                          <button
+                            className="ghost-button secondary-inline"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setExpandedTourId((current) => (current === tour.id ? null : tour.id));
+                            }}
+                            type="button"
+                          >
+                            {isExpanded ? "Close preview" : "Preview"}
+                          </button>
+                        </div>
                       </div>
                     </article>
                   );
@@ -672,6 +745,121 @@ export function TravelPlanner() {
           </div>
         </aside>
       </section>
+
+      {expandedTour && activeHotel ? (
+        <div
+          aria-hidden="true"
+          className="tour-detail-layer"
+          onClick={() => setExpandedTourId(null)}
+        >
+          <aside
+            aria-label={`${expandedTour.name} details`}
+            className="tour-detail-drawer"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              aria-label="Close tour preview"
+              className="tour-detail-close"
+              onClick={() => setExpandedTourId(null)}
+              type="button"
+            >
+              ×
+            </button>
+
+            <Image
+              alt={expandedTour.name}
+              className="tour-detail-hero"
+              height={380}
+              src={expandedTour.image}
+              width={960}
+            />
+
+            <div className="tour-detail-content">
+              <div className="tour-detail-header">
+                <div>
+                  <span className="panel-kicker">Experience preview</span>
+                  <h2>{expandedTour.name}</h2>
+                  <p className="tour-detail-description">{expandedTour.description}</p>
+                </div>
+                <div className="tour-detail-meta">
+                  <span>{formatHours(expandedTour.durationHours)}</span>
+                  <span>{expandedTour.type}</span>
+                </div>
+              </div>
+
+              <section className="tour-detail-section">
+                <span className="tour-section-label">Itinerary</span>
+                <div className="tour-journey-list">
+                  {buildTourJourney(expandedTour, activeHotel).map((step) => (
+                    <div key={step} className="tour-journey-step">
+                      <span />
+                      <p>{step}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="tour-detail-section">
+                <span className="tour-section-label">Includes</span>
+                <div className="tour-includes-list">
+                  <span>Transport</span>
+                  <span>Guide</span>
+                  <span>Tickets</span>
+                </div>
+              </section>
+
+              <section className="tour-detail-section">
+                <span className="tour-section-label">Details</span>
+                <div className="tour-tag-row">
+                  {buildTourTags(expandedTour, activeHotel).map((tag) => (
+                    <span key={tag}>{tag}</span>
+                  ))}
+                </div>
+              </section>
+
+              <section className="tour-detail-section">
+                <span className="tour-section-label">Gallery</span>
+                <div className="tour-gallery-row">
+                  {[expandedTour.image, ...previewImages]
+                    .filter((image, index, allImages) => allImages.indexOf(image) === index)
+                    .slice(0, 5)
+                    .map((image, index) => (
+                      <div key={`${expandedTour.id}-${index}`} className="tour-gallery-frame">
+                        <Image
+                          alt={`${expandedTour.name} gallery ${index + 1}`}
+                          className="tour-gallery-image"
+                          height={128}
+                          src={image}
+                          width={180}
+                        />
+                      </div>
+                    ))}
+                </div>
+              </section>
+
+              <div className="tour-detail-actions">
+                <button
+                  className={`primary-button ${activeHotelTourIds.has(expandedTour.id) ? "is-disabled" : ""}`}
+                  disabled={activeHotelTourIds.has(expandedTour.id)}
+                  onClick={() => handleAddTour(activeHotel.id, expandedTour.id)}
+                  type="button"
+                >
+                  {activeHotelTourIds.has(expandedTour.id)
+                    ? "Added to itinerary"
+                    : "Add to itinerary"}
+                </button>
+                <button
+                  className="ghost-button secondary-inline"
+                  onClick={() => setExpandedTourId(null)}
+                  type="button"
+                >
+                  Back
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      ) : null}
     </main>
   );
 }
