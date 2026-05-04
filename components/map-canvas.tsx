@@ -155,11 +155,11 @@ export function MapCanvas({
 
       marker.setIcon({
         path: google.maps.SymbolPath.CIRCLE,
-        fillColor: isActive ? "#12355b" : isSelected ? "#2563eb" : "#f97316",
+        fillColor: isActive ? "#12355b" : isSelected ? "#2563eb" : "#94a3b8",
         fillOpacity: 1,
         strokeColor: "#ffffff",
-        strokeWeight: isActive ? 3 : 2,
-        scale: isActive ? 13 : isSelected ? 11 : 9
+        strokeWeight: isActive ? 4 : isSelected ? 3 : 2,
+        scale: isActive ? 16 : isSelected ? 13 : 8
       });
 
       marker.setLabel(
@@ -185,6 +185,8 @@ export function MapCanvas({
     if (!bounds.isEmpty()) {
       map.fitBounds(bounds, 110);
     }
+
+    google.maps.event.trigger(map, "resize");
   }, [activeHotelId, hotels, onHotelSelect, selectedHotelIds, selectedHotels]);
 
   useEffect(() => {

@@ -36,17 +36,24 @@ function getDirectionsService(apiKeyPresent: boolean) {
   return new google.maps.DirectionsService();
 }
 
+function getHotelPreviewImages(hotel: Hotel) {
+  const uniqueImages = [hotel.image, ...hotel.tours.map((tour) => tour.image)].filter(
+    (image, index, allImages) => allImages.indexOf(image) === index
+  );
+
+  return uniqueImages.slice(0, 3);
+}
+
 export function TravelPlanner() {
-  const [selectedHotelIds, setSelectedHotelIds] = useState<string[]>(["lima", "cusco"]);
-  const [activeHotelId, setActiveHotelId] = useState<string>("cusco");
-  const [itinerary, setItinerary] = useState<ItineraryState>({
-    cusco: ["cusco-machu-picchu", "cusco-city-tour"],
-    lima: ["lima-catacombs"]
-  });
+  const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
+  const [selectedHotelIds, setSelectedHotelIds] = useState<string[]>([]);
+  const [itinerary, setItinerary] = useState<ItineraryState>({});
   const [routePath, setRoutePath] = useState<{ lat: number; lng: number }[]>([]);
   const [routeLegs, setRouteLegs] = useState<RouteLeg[]>(() =>
-    buildFallbackLegs(hotels, ["lima", "cusco"])
+    buildFallbackLegs(hotels, [])
   );
+  const [totalHours, setTotalHours] = useState(0);
+  const [totalDays, setTotalDays] = useState(0);
 
   const apiKeyPresent = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
 
@@ -59,10 +66,10 @@ export function TravelPlanner() {
   );
 
   useEffect(() => {
-    if (!selectedHotelIds.includes(activeHotelId) && selectedHotelIds.length > 0) {
-      setActiveHotelId(selectedHotelIds[selectedHotelIds.length - 1]);
+    if (selectedHotelId && !selectedHotelIds.includes(selectedHotelId)) {
+      setSelectedHotelId(selectedHotelIds[0] ?? null);
     }
-  }, [activeHotelId, selectedHotelIds]);
+  }, [selectedHotelId, selectedHotelIds]);
 
   useEffect(() => {
     if (selectedHotelIds.length < 2) {
@@ -158,10 +165,24 @@ export function TravelPlanner() {
     [totalHotelDays, totalTravelHours]
   );
 
-  const activeHotel = getHotelById(hotels, activeHotelId) ?? hotels[0];
-  const activeHotelTourIds = new Set(itinerary[activeHotel.id] ?? []);
+  useEffect(() => {
+    const nextTotalHours = hotelSummaries.reduce((sum, summary) => sum + summary.totalHours, 0);
+    setTotalHours(nextTotalHours);
+    setTotalDays(totalTripDays);
+  }, [hotelSummaries, totalTripDays]);
+
+  const activeHotel = selectedHotelId ? getHotelById(hotels, selectedHotelId) ?? null : null;
+  const activeHotelTourIds = new Set(activeHotel ? itinerary[activeHotel.id] ?? [] : []);
 
   const suggestions = useMemo<PlannerSuggestions>(() => {
+    if (!activeHotel) {
+      return {
+        addTourSuggestion: null,
+        routeSuggestion: null,
+        extraHotelSuggestion: hotels.find((hotel) => !selectedHotelIds.includes(hotel.id)) ?? null
+      };
+    }
+
     const selectedSet = new Set(selectedHotelIds);
     const currentHours = getTotalTourHours(getToursByIds(activeHotel, itinerary[activeHotel.id] ?? []));
     const remainingTours = activeHotel.tours.filter((tour) => !activeHotelTourIds.has(tour.id));
@@ -204,7 +225,7 @@ export function TravelPlanner() {
   }, [activeHotel, activeHotelTourIds, itinerary, selectedHotelIds]);
 
   const handleHotelSelect = (hotelId: string) => {
-    setActiveHotelId(hotelId);
+    setSelectedHotelId(hotelId);
     setSelectedHotelIds((current) =>
       current.includes(hotelId) ? current : [...current, hotelId]
     );
@@ -214,7 +235,7 @@ export function TravelPlanner() {
     setSelectedHotelIds((current) =>
       current.includes(hotelId) ? current : [...current, hotelId]
     );
-    setActiveHotelId(hotelId);
+    setSelectedHotelId(hotelId);
     setItinerary((current) => {
       const hotelTours = current[hotelId] ?? [];
 
@@ -238,6 +259,7 @@ export function TravelPlanner() {
 
   const handleClearTrip = () => {
     setSelectedHotelIds([]);
+    setSelectedHotelId(null);
     setItinerary({});
     setRoutePath([]);
     setRouteLegs([]);
@@ -251,6 +273,32 @@ export function TravelPlanner() {
     setSelectedHotelIds(suggestions.routeSuggestion.sequence);
   };
 
+  const moveHotel = (hotelId: string, direction: "up" | "down") => {
+    setSelectedHotelIds((current) => {
+      const index = current.indexOf(hotelId);
+
+      if (index === -1) {
+        return current;
+      }
+
+      const targetIndex = direction === "up" ? index - 1 : index + 1;
+
+      if (targetIndex < 0 || targetIndex >= current.length) {
+        return current;
+      }
+
+      const next = [...current];
+      const [hotel] = next.splice(index, 1);
+      next.splice(targetIndex, 0, hotel);
+      return next;
+    });
+  };
+
+  const previewImages = activeHotel ? getHotelPreviewImages(activeHotel) : [];
+  const googleMapsUrl = activeHotel
+    ? `https://www.google.com/maps/search/?api=1&query=${activeHotel.lat},${activeHotel.lng}`
+    : null;
+
   return (
     <main className="planner-page">
       <header className="planner-header">
@@ -258,16 +306,16 @@ export function TravelPlanner() {
           <span className="eyebrow">Hotel-first multi-destination planner</span>
           <h1>Build the trip around hotels and their tours</h1>
         </div>
-        <div className="trip-metrics">
+          <div className="trip-metrics">
           <div className="metric-card">
             <span>Total trip</span>
-            <strong>{totalTripDays} days</strong>
+            <strong>{totalDays} days</strong>
             <small>{selectedHotelIds.length} hotels selected</small>
           </div>
           <div className="metric-card">
-            <span>Travel load</span>
-            <strong>{formatHours(totalTravelHours)}</strong>
-            <small>{getTravelDays(totalTravelHours)} travel days</small>
+            <span>Total hours</span>
+            <strong>{formatHours(totalHours)}</strong>
+            <small>{totalHotelDays} hotel days</small>
           </div>
           <button className="ghost-button" onClick={handleClearTrip} type="button">
             Clear itinerary
@@ -280,13 +328,14 @@ export function TravelPlanner() {
           <div className="panel-header">
             <div>
               <span className="panel-kicker">Your journey</span>
-              <h2>{totalTripDays} days planned</h2>
+              <h2>{totalDays} days planned</h2>
             </div>
           </div>
 
           <div className="journey-summary">
             <span>{selectedHotelIds.length} hotels</span>
             <span>{formatHours(totalTravelHours)} transfers</span>
+            <span>{getTravelDays(totalTravelHours)} travel days</span>
           </div>
 
           <div className="hotel-stack">
@@ -301,9 +350,9 @@ export function TravelPlanner() {
               <article
                 key={summary.hotel.id}
                 className={`hotel-card ${
-                  summary.hotel.id === activeHotelId ? "is-active" : ""
+                  summary.hotel.id === selectedHotelId ? "is-active" : ""
                 }`}
-                onClick={() => setActiveHotelId(summary.hotel.id)}
+                onClick={() => setSelectedHotelId(summary.hotel.id)}
               >
                 <div className="hotel-card-top">
                   <div className="hotel-order">{index + 1}</div>
@@ -311,7 +360,35 @@ export function TravelPlanner() {
                     <h3>{summary.hotel.city}</h3>
                     <p>{summary.hotel.name}</p>
                   </div>
-                  <div className="hotel-days">{formatDays(summary.totalDays)}</div>
+                  <div className="hotel-card-actions">
+                    <div className="hotel-days">{formatDays(summary.totalDays)}</div>
+                    <div className="order-controls">
+                      <button
+                        aria-label={`Move ${summary.hotel.city} up`}
+                        className="icon-button"
+                        disabled={index === 0}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          moveHotel(summary.hotel.id, "up");
+                        }}
+                        type="button"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        aria-label={`Move ${summary.hotel.city} down`}
+                        className="icon-button"
+                        disabled={index === hotelSummaries.length - 1}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          moveHotel(summary.hotel.id, "down");
+                        }}
+                        type="button"
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="hotel-hours">
@@ -376,80 +453,137 @@ export function TravelPlanner() {
             </div>
           </div>
 
-          <MapCanvas
-            activeHotelId={activeHotelId}
-            hotels={hotels}
-            onHotelSelect={handleHotelSelect}
-            routeLegs={routeLegs}
-            routePath={routePath}
-            selectedHotelIds={selectedHotelIds}
-          />
+          <div className="map-workspace">
+            <MapCanvas
+              activeHotelId={selectedHotelId}
+              hotels={hotels}
+              onHotelSelect={handleHotelSelect}
+              routeLegs={routeLegs}
+              routePath={routePath}
+              selectedHotelIds={selectedHotelIds}
+            />
+
+            <section className="destination-preview">
+              {activeHotel ? (
+                <>
+                  <div className="destination-preview-copy">
+                    <span className="panel-kicker">Destination preview</span>
+                    <h3>{activeHotel.name}</h3>
+                    <strong>{activeHotel.city}</strong>
+                    <p>{activeHotel.description}</p>
+                    <a
+                      className="ghost-button preview-link"
+                      href={googleMapsUrl ?? "#"}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Open in Google Maps
+                    </a>
+                  </div>
+
+                  <div className="destination-preview-gallery">
+                    {previewImages.map((image, index) => (
+                      <div key={`${activeHotel.id}-${index}`} className="preview-thumb-shell">
+                        <Image
+                          alt={`${activeHotel.city} preview ${index + 1}`}
+                          className="preview-thumb"
+                          height={120}
+                          src={image}
+                          width={180}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="empty-card preview-empty">
+                  <h3>Select a destination on the map</h3>
+                  <p>
+                    The preview strip will show the active hotel, its city, quick context and
+                    image thumbnails without moving the page.
+                  </p>
+                </div>
+              )}
+            </section>
+          </div>
         </section>
 
         <aside className="panel detail-panel">
-          <div className="panel-header">
-            <div>
-              <span className="panel-kicker">{activeHotel.region}</span>
-              <h2>{activeHotel.city}</h2>
-              <p>{activeHotel.name}</p>
+          {activeHotel ? (
+            <>
+              <div className="panel-header">
+                <div>
+                  <span className="panel-kicker">{activeHotel.region}</span>
+                  <h2>{activeHotel.city}</h2>
+                  <p>{activeHotel.name}</p>
+                </div>
+              </div>
+
+              <div className="detail-hero">
+                <Image
+                  alt={activeHotel.city}
+                  className="detail-image"
+                  height={240}
+                  src={activeHotel.image}
+                  width={480}
+                />
+                <div className="detail-copy">
+                  <strong>{activeHotel.tagline}</strong>
+                  <p>{activeHotel.description}</p>
+                </div>
+              </div>
+
+              <div className="tours-heading">
+                <span>Available tours</span>
+                <strong>{activeHotel.tours.length}</strong>
+              </div>
+
+              <div className="tour-catalog">
+                {activeHotel.tours.map((tour) => {
+                  const isAdded = activeHotelTourIds.has(tour.id);
+
+                  return (
+                    <article key={tour.id} className={`tour-card ${isAdded ? "is-added" : ""}`}>
+                      <Image
+                        alt={tour.name}
+                        className="tour-card-image"
+                        height={140}
+                        src={tour.image}
+                        width={280}
+                      />
+                      <div className="tour-card-body">
+                        <div className="tour-card-header">
+                          <h3>{tour.name}</h3>
+                          <span>{formatHours(tour.durationHours)}</span>
+                        </div>
+                        <div className="tour-meta">
+                          <span>{tour.type}</span>
+                          <span>{tour.tags.join(" · ")}</span>
+                        </div>
+                        <p>{tour.description}</p>
+                        <button
+                          className={`primary-button ${isAdded ? "is-disabled" : ""}`}
+                          disabled={isAdded}
+                          onClick={() => handleAddTour(activeHotel.id, tour.id)}
+                          type="button"
+                        >
+                          {isAdded ? "Added to itinerary" : "Add to itinerary"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="empty-card">
+              <h3>Select a hotel from the map</h3>
+              <p>
+                Click any hotel marker to load its tours here, then add experiences into the
+                itinerary on the left.
+              </p>
             </div>
-          </div>
-
-          <div className="detail-hero">
-            <Image
-              alt={activeHotel.city}
-              className="detail-image"
-              height={240}
-              src={activeHotel.image}
-              width={480}
-            />
-            <div className="detail-copy">
-              <strong>{activeHotel.tagline}</strong>
-              <p>{activeHotel.description}</p>
-            </div>
-          </div>
-
-          <div className="tours-heading">
-            <span>Available tours</span>
-            <strong>{activeHotel.tours.length}</strong>
-          </div>
-
-          <div className="tour-catalog">
-            {activeHotel.tours.map((tour) => {
-              const isAdded = activeHotelTourIds.has(tour.id);
-
-              return (
-                <article key={tour.id} className={`tour-card ${isAdded ? "is-added" : ""}`}>
-                  <Image
-                    alt={tour.name}
-                    className="tour-card-image"
-                    height={140}
-                    src={tour.image}
-                    width={280}
-                  />
-                  <div className="tour-card-body">
-                    <div className="tour-card-header">
-                      <h3>{tour.name}</h3>
-                      <span>{formatHours(tour.durationHours)}</span>
-                    </div>
-                    <div className="tour-meta">
-                      <span>{tour.type}</span>
-                      <span>{tour.tags.join(" · ")}</span>
-                    </div>
-                    <p>{tour.description}</p>
-                    <button
-                      className={`primary-button ${isAdded ? "is-disabled" : ""}`}
-                      disabled={isAdded}
-                      onClick={() => handleAddTour(activeHotel.id, tour.id)}
-                      type="button"
-                    >
-                      {isAdded ? "Added to itinerary" : "Add to itinerary"}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          )}
 
           <div className="suggestions-card">
             <div className="suggestions-heading">
@@ -457,7 +591,7 @@ export function TravelPlanner() {
               <strong>Adaptive</strong>
             </div>
 
-            {suggestions.addTourSuggestion ? (
+            {activeHotel && suggestions.addTourSuggestion ? (
               <div className="suggestion-row">
                 <div>
                   <strong>Add one more tour</strong>

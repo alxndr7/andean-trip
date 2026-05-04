@@ -1,4 +1,4 @@
-export type TourType = "Full day" | "Half day" | "Night";
+export type TourType = "Full day" | "Half day";
 
 export interface Tour {
   id: string;
@@ -61,7 +61,7 @@ export const hotels: Hotel[] = [
         hotelId: "lima",
         name: "Magic Water Circuit",
         durationHours: 3,
-        type: "Night",
+        type: "Half day",
         description: "Show nocturno de fuentes iluminadas con traslado desde el hotel.",
         image: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
         tags: ["night", "family"]
@@ -157,7 +157,7 @@ export const hotels: Hotel[] = [
         hotelId: "puno",
         name: "Andean Night Dinner",
         durationHours: 3,
-        type: "Night",
+        type: "Half day",
         description: "Cena con música local y menú regional dentro del hotel.",
         image: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1200&q=80",
         tags: ["night", "food"]
@@ -204,6 +204,49 @@ export const hotels: Hotel[] = [
         description: "Excursión larga con miradores, fauna andina y pueblos tradicionales.",
         image: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80",
         tags: ["scenic", "adventure"]
+      }
+    ]
+  },
+  {
+    id: "tinajani",
+    name: "Tinajani Canyon Lodge",
+    city: "Tinajani",
+    region: "Altiplano",
+    tagline: "Parada escénica entre Cusco y Puno con experiencias de paisaje.",
+    description: "Base remota para sumar naturaleza, fotografía y ruta andina en un solo nodo.",
+    lat: -14.3086,
+    lng: -70.9962,
+    image: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=80",
+    tours: [
+      {
+        id: "tinajani-canyon",
+        hotelId: "tinajani",
+        name: "Tinajani Canyon Walk",
+        durationHours: 4,
+        type: "Half day",
+        description: "Caminata guiada entre formaciones rocosas y cañones erosionados.",
+        image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=80",
+        tags: ["scenic", "walking"]
+      },
+      {
+        id: "tinajani-horseback",
+        hotelId: "tinajani",
+        name: "Altiplano Horseback Ride",
+        durationHours: 5,
+        type: "Half day",
+        description: "Recorrido ecuestre por pampas altas y miradores abiertos del altiplano.",
+        image: "https://images.unsplash.com/photo-1517846693594-1567da72af75?auto=format&fit=crop&w=1200&q=80",
+        tags: ["adventure", "outdoors"]
+      },
+      {
+        id: "tinajani-photo",
+        hotelId: "tinajani",
+        name: "Tinajani Photo Expedition",
+        durationHours: 8,
+        type: "Full day",
+        description: "Ruta completa de fotografía de paisaje con paradas al amanecer y tarde.",
+        image: "https://images.unsplash.com/photo-1504208434309-cb69f4fe52b0?auto=format&fit=crop&w=1200&q=80",
+        tags: ["photo", "full day"]
       }
     ]
   }
