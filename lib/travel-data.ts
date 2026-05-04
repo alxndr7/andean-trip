@@ -16,6 +16,13 @@ export interface Hotel {
   name: string;
   city: string;
   region: string;
+  altitude: string;
+  bestFor: string;
+  category: string;
+  atmosphere: string;
+  accent: string;
+  accentSoft: string;
+  glow: string;
   tagline: string;
   description: string;
   lat: number;
@@ -30,6 +37,13 @@ export const hotels: Hotel[] = [
     name: "Casa Andina Miraflores",
     city: "Lima",
     region: "Costa",
+    altitude: "154 m",
+    bestFor: "City culture",
+    category: "Coastal stay",
+    atmosphere: "#6d9ecb",
+    accent: "#4f7ea8",
+    accentSoft: "rgba(79, 126, 168, 0.16)",
+    glow: "rgba(79, 126, 168, 0.22)",
     tagline: "Base urbana con acceso rápido al centro histórico y Barranco.",
     description: "Ideal para iniciar el viaje con experiencias culturales suaves antes de subir a altura.",
     lat: -12.1211,
@@ -73,6 +87,13 @@ export const hotels: Hotel[] = [
     name: "Palacio del Inka",
     city: "Cusco",
     region: "Sierra",
+    altitude: "3,400 m",
+    bestFor: "Heritage journeys",
+    category: "Mountain stay",
+    atmosphere: "#b88a4a",
+    accent: "#a06d2d",
+    accentSoft: "rgba(160, 109, 45, 0.16)",
+    glow: "rgba(160, 109, 45, 0.2)",
     tagline: "Corazón cultural andino a 3,400 m con acceso inmediato al centro.",
     description: "Excelente nodo para combinar experiencias icónicas y días de aclimatación.",
     lat: -13.5211,
@@ -126,6 +147,13 @@ export const hotels: Hotel[] = [
     name: "Libertador Lake Titicaca",
     city: "Puno",
     region: "Altiplano",
+    altitude: "3,812 m",
+    bestFor: "Lake rituals",
+    category: "Lake stay",
+    atmosphere: "#5386a6",
+    accent: "#356b8b",
+    accentSoft: "rgba(53, 107, 139, 0.16)",
+    glow: "rgba(53, 107, 139, 0.2)",
     tagline: "Estancia frente al lago con salidas lacustres desde el muelle.",
     description: "Perfecto para concentrar experiencias isleñas sin cambiar de base.",
     lat: -15.8402,
@@ -169,6 +197,13 @@ export const hotels: Hotel[] = [
     name: "Costa del Sol Arequipa",
     city: "Arequipa",
     region: "Sur",
+    altitude: "2,335 m",
+    bestFor: "Architectural calm",
+    category: "Volcanic city",
+    atmosphere: "#c77757",
+    accent: "#b35e3b",
+    accentSoft: "rgba(179, 94, 59, 0.16)",
+    glow: "rgba(179, 94, 59, 0.2)",
     tagline: "Nodo elegante para mezclar patrimonio colonial y gastronomía.",
     description: "Buena escala final para bajar el ritmo y cerrar con experiencias urbanas.",
     lat: -16.3989,
@@ -212,6 +247,13 @@ export const hotels: Hotel[] = [
     name: "Tinajani Canyon Lodge",
     city: "Tinajani",
     region: "Altiplano",
+    altitude: "3,980 m",
+    bestFor: "Remote landscapes",
+    category: "Highland retreat",
+    atmosphere: "#b67d42",
+    accent: "#9f6323",
+    accentSoft: "rgba(159, 99, 35, 0.16)",
+    glow: "rgba(159, 99, 35, 0.2)",
     tagline: "Parada escénica entre Cusco y Puno con experiencias de paisaje.",
     description: "Base remota para sumar naturaleza, fotografía y ruta andina en un solo nodo.",
     lat: -14.3086,
@@ -247,6 +289,56 @@ export const hotels: Hotel[] = [
         description: "Ruta completa de fotografía de paisaje con paradas al amanecer y tarde.",
         image: "https://images.unsplash.com/photo-1504208434309-cb69f4fe52b0?auto=format&fit=crop&w=1200&q=80",
         tags: ["photo", "full day"]
+      }
+    ]
+  },
+  {
+    id: "paracas",
+    name: "Hotel Paracas",
+    city: "Paracas",
+    region: "Costa Sur",
+    altitude: "12 m",
+    bestFor: "Ocean escape",
+    category: "Seaside reserve",
+    atmosphere: "#7ba9b0",
+    accent: "#5b8d97",
+    accentSoft: "rgba(91, 141, 151, 0.16)",
+    glow: "rgba(91, 141, 151, 0.18)",
+    tagline: "Refugio costero para combinar islas, desierto y descanso frente al Pacífico.",
+    description: "Una escala suave junto al mar para sumar naturaleza costera y ritmo relajado al viaje andino.",
+    lat: -13.8345,
+    lng: -76.2519,
+    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+    tours: [
+      {
+        id: "paracas-ballenas",
+        hotelId: "paracas",
+        name: "Ballestas Islands Cruise",
+        durationHours: 4,
+        type: "Half day",
+        description: "Navegación temprana para fauna marina, geoglifos costeros y acantilados.",
+        image: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80",
+        tags: ["wildlife", "coast"]
+      },
+      {
+        id: "paracas-reserve",
+        hotelId: "paracas",
+        name: "Paracas Reserve Sunset",
+        durationHours: 5,
+        type: "Half day",
+        description: "Ruta escénica por desierto costero y playas rojizas con luz de tarde.",
+        image: "https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=1200&q=80",
+        tags: ["sunset", "scenic"]
+      },
+      {
+        id: "paracas-buggy",
+        hotelId: "paracas",
+        name: "Dunes & Coastal Picnic",
+        durationHours: 8,
+        type: "Full day",
+        description: "Experiencia completa entre dunas, miradores y picnic privado frente al océano.",
+        image: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=80",
+        tags: ["adventure", "desert"]
       }
     ]
   }

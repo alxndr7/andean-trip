@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { MapCanvas } from "@/components/map-canvas";
 import { Hotel, hotels } from "@/lib/travel-data";
@@ -17,7 +18,8 @@ import {
   getTripDays,
   getToursByIds,
   permutations,
-  RouteLeg
+  RouteLeg,
+  TransportMode
 } from "@/lib/travel-utils";
 
 type ItineraryState = Record<string, string[]>;
@@ -52,6 +54,7 @@ export function TravelPlanner() {
   const [routeLegs, setRouteLegs] = useState<RouteLeg[]>(() =>
     buildFallbackLegs(hotels, [])
   );
+  const [transportMode, setTransportMode] = useState<TransportMode>("auto");
   const [totalHours, setTotalHours] = useState(0);
   const [totalDays, setTotalDays] = useState(0);
 
@@ -78,11 +81,11 @@ export function TravelPlanner() {
       return;
     }
 
-    const fallbackLegs = buildFallbackLegs(hotels, selectedHotelIds);
+    const fallbackLegs = buildFallbackLegs(hotels, selectedHotelIds, transportMode);
     setRoutePath(selectedHotels.map((hotel) => ({ lat: hotel.lat, lng: hotel.lng })));
     setRouteLegs(fallbackLegs);
 
-    const directionsService = getDirectionsService(apiKeyPresent);
+    const directionsService = transportMode === "auto" ? getDirectionsService(apiKeyPresent) : null;
 
     if (!directionsService) {
       return;
@@ -111,11 +114,15 @@ export function TravelPlanner() {
           return;
         }
 
-        const legs = result.routes[0]?.legs?.map((leg, index) => ({
+        const legs = result.routes[0]?.legs?.map((leg, index): RouteLeg => ({
           fromHotelId: selectedHotelIds[index],
           toHotelId: selectedHotelIds[index + 1],
           durationHours: Number(((leg.duration?.value ?? 0) / 3600).toFixed(1)),
-          durationText: leg.duration?.text ?? "Unavailable"
+          durationText: leg.duration?.text ?? "Unavailable",
+          summaryText: `${selectedHotels[index]?.city} → ${selectedHotels[index + 1]?.city} · ${
+            leg.duration?.text ?? "Unavailable"
+          } drive`,
+          mode: "auto"
         }));
 
         if (legs?.length) {
@@ -133,7 +140,7 @@ export function TravelPlanner() {
         }
       }
     );
-  }, [apiKeyPresent, selectedHotelIds, selectedHotels]);
+  }, [apiKeyPresent, selectedHotelIds, selectedHotels, transportMode]);
 
   const hotelSummaries = useMemo(
     () =>
@@ -194,11 +201,13 @@ export function TravelPlanner() {
     let routeSuggestion: { sequence: string[]; hours: number } | null = null;
 
     if (selectedHotelIds.length >= 3 && selectedHotelIds.length <= 6) {
-      const currentTravelHours = getTotalTravelHours(buildFallbackLegs(hotels, selectedHotelIds));
+      const currentTravelHours = getTotalTravelHours(
+        buildFallbackLegs(hotels, selectedHotelIds, transportMode)
+      );
       const currentPermutations = permutations(selectedHotelIds);
 
       currentPermutations.forEach((sequence) => {
-        const hours = getTotalTravelHours(buildFallbackLegs(hotels, sequence));
+        const hours = getTotalTravelHours(buildFallbackLegs(hotels, sequence, transportMode));
 
         if (hours + 0.3 < currentTravelHours) {
           if (!routeSuggestion || hours < routeSuggestion.hours) {
@@ -222,7 +231,7 @@ export function TravelPlanner() {
       routeSuggestion,
       extraHotelSuggestion
     };
-  }, [activeHotel, activeHotelTourIds, itinerary, selectedHotelIds]);
+  }, [activeHotel, activeHotelTourIds, itinerary, selectedHotelIds, transportMode]);
 
   const handleHotelSelect = (hotelId: string) => {
     setSelectedHotelId(hotelId);
@@ -298,15 +307,23 @@ export function TravelPlanner() {
   const googleMapsUrl = activeHotel
     ? `https://www.google.com/maps/search/?api=1&query=${activeHotel.lat},${activeHotel.lng}`
     : null;
+  const pageStyle = activeHotel
+      ? ({
+          "--destination-accent": activeHotel.accent,
+          "--destination-accent-soft": activeHotel.accentSoft,
+          "--destination-glow": activeHotel.glow,
+          "--destination-atmosphere": activeHotel.atmosphere
+      } as CSSProperties)
+    : undefined;
 
   return (
-    <main className="planner-page">
+    <main className="planner-page" style={pageStyle}>
       <header className="planner-header">
         <div>
           <span className="eyebrow">Hotel-first multi-destination planner</span>
           <h1>Build the trip around hotels and their tours</h1>
         </div>
-          <div className="trip-metrics">
+        <div className="trip-metrics">
           <div className="metric-card">
             <span>Total trip</span>
             <strong>{totalDays} days</strong>
@@ -354,14 +371,26 @@ export function TravelPlanner() {
                 }`}
                 onClick={() => setSelectedHotelId(summary.hotel.id)}
               >
+                <div className="hotel-accent-line" />
                 <div className="hotel-card-top">
                   <div className="hotel-order">{index + 1}</div>
-                  <div>
-                    <h3>{summary.hotel.city}</h3>
-                    <p>{summary.hotel.name}</p>
+                  <div className="hotel-card-identity">
+                    <Image
+                      alt={summary.hotel.city}
+                      className="hotel-thumb"
+                      height={56}
+                      src={summary.hotel.image}
+                      width={56}
+                    />
+                    <div>
+                      <span className="stop-kicker">Stop {index + 1}</span>
+                      <h3>{summary.hotel.city}</h3>
+                      <p>{summary.hotel.name}</p>
+                    </div>
                   </div>
                   <div className="hotel-card-actions">
                     <div className="hotel-days">{formatDays(summary.totalDays)}</div>
+                    <span className="hotel-hours-inline">{formatHours(summary.totalHours)}</span>
                     <div className="order-controls">
                       <button
                         aria-label={`Move ${summary.hotel.city} up`}
@@ -391,6 +420,12 @@ export function TravelPlanner() {
                   </div>
                 </div>
 
+                <div className="hotel-journal-row">
+                  <span>{summary.hotel.region}</span>
+                  <span>{summary.hotel.altitude}</span>
+                  <span>{summary.hotel.bestFor}</span>
+                </div>
+
                 <div className="hotel-hours">
                   <span>{formatHours(summary.totalHours)} of tours</span>
                   <span>{summary.tours.length} experiences</span>
@@ -403,6 +438,9 @@ export function TravelPlanner() {
 
                   {summary.tours.map((tour) => (
                     <div key={tour.id} className="tour-item">
+                      <div className="tour-item-icon">
+                        {tour.type === "Full day" ? "FD" : "HD"}
+                      </div>
                       <div>
                         <strong>{tour.name}</strong>
                         <small>
@@ -442,7 +480,7 @@ export function TravelPlanner() {
           <div className="panel-header">
             <div>
               <span className="panel-kicker">Route map</span>
-              <h2>Selected hotels only</h2>
+              <h2>Peru hotel network</h2>
             </div>
             <div className="route-inline">
               {selectedHotels.map((hotel, index) => (
@@ -453,59 +491,50 @@ export function TravelPlanner() {
             </div>
           </div>
 
+          <div className="transport-toolbar">
+            <span className="transport-label">Transport</span>
+            <div className="transport-switch">
+              <button
+                className={`transport-button ${transportMode === "auto" ? "is-active" : ""}`}
+                onClick={() => setTransportMode("auto")}
+                type="button"
+              >
+                Auto
+              </button>
+              <button
+                className={`transport-button ${transportMode === "vuelo" ? "is-active" : ""}`}
+                onClick={() => setTransportMode("vuelo")}
+                type="button"
+              >
+                Vuelo
+              </button>
+            </div>
+          </div>
+
           <div className="map-workspace">
             <MapCanvas
+              activeHotel={activeHotel}
               activeHotelId={selectedHotelId}
               hotels={hotels}
               onHotelSelect={handleHotelSelect}
+              previewImages={previewImages}
+              transportMode={transportMode}
               routeLegs={routeLegs}
               routePath={routePath}
               selectedHotelIds={selectedHotelIds}
             />
-
-            <section className="destination-preview">
-              {activeHotel ? (
-                <>
-                  <div className="destination-preview-copy">
-                    <span className="panel-kicker">Destination preview</span>
-                    <h3>{activeHotel.name}</h3>
-                    <strong>{activeHotel.city}</strong>
-                    <p>{activeHotel.description}</p>
-                    <a
-                      className="ghost-button preview-link"
-                      href={googleMapsUrl ?? "#"}
-                      rel="noreferrer"
-                      target="_blank"
-                    >
-                      Open in Google Maps
-                    </a>
-                  </div>
-
-                  <div className="destination-preview-gallery">
-                    {previewImages.map((image, index) => (
-                      <div key={`${activeHotel.id}-${index}`} className="preview-thumb-shell">
-                        <Image
-                          alt={`${activeHotel.city} preview ${index + 1}`}
-                          className="preview-thumb"
-                          height={120}
-                          src={image}
-                          width={180}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <div className="empty-card preview-empty">
-                  <h3>Select a destination on the map</h3>
-                  <p>
-                    The preview strip will show the active hotel, its city, quick context and
-                    image thumbnails without moving the page.
-                  </p>
-                </div>
-              )}
-            </section>
           </div>
+
+          {routeLegs.length > 0 ? (
+            <div className="route-summary-list">
+              {routeLegs.map((leg) => (
+                <div key={`${leg.fromHotelId}-${leg.toHotelId}-${leg.mode}`} className="route-summary-item">
+                  <span>{leg.mode === "vuelo" ? "✈" : "🚗"}</span>
+                  <strong>{leg.summaryText}</strong>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </section>
 
         <aside className="panel detail-panel">
@@ -516,6 +545,11 @@ export function TravelPlanner() {
                   <span className="panel-kicker">{activeHotel.region}</span>
                   <h2>{activeHotel.city}</h2>
                   <p>{activeHotel.name}</p>
+                </div>
+                <div className="hotel-concierge-badges">
+                  <span>Luxury stay</span>
+                  <span>{activeHotel.category}</span>
+                  <span>{activeHotel.bestFor}</span>
                 </div>
               </div>
 
@@ -530,6 +564,11 @@ export function TravelPlanner() {
                 <div className="detail-copy">
                   <strong>{activeHotel.tagline}</strong>
                   <p>{activeHotel.description}</p>
+                  <div className="preview-badges detail-badges">
+                    <span>{activeHotel.altitude}</span>
+                    <span>{activeHotel.region}</span>
+                    <span>{activeHotel.category}</span>
+                  </div>
                 </div>
               </div>
 
@@ -547,7 +586,7 @@ export function TravelPlanner() {
                       <Image
                         alt={tour.name}
                         className="tour-card-image"
-                        height={140}
+                        height={164}
                         src={tour.image}
                         width={280}
                       />
@@ -567,7 +606,7 @@ export function TravelPlanner() {
                           onClick={() => handleAddTour(activeHotel.id, tour.id)}
                           type="button"
                         >
-                          {isAdded ? "Added to itinerary" : "Add to itinerary"}
+                          {isAdded ? "Added" : "Add to itinerary"}
                         </button>
                       </div>
                     </article>
@@ -577,10 +616,10 @@ export function TravelPlanner() {
             </>
           ) : (
             <div className="empty-card">
-              <h3>Select a hotel from the map</h3>
+              <h3>Select a hotel on the map</h3>
               <p>
-                Click any hotel marker to load its tours here, then add experiences into the
-                itinerary on the left.
+                Click any hotel marker to see available tours, hotel details and destination
+                imagery here.
               </p>
             </div>
           )}

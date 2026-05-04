@@ -1,7 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef } from "react";
 import { Hotel } from "@/lib/travel-data";
+import { TransportMode } from "@/lib/travel-utils";
 
 declare global {
   interface Window {
@@ -13,6 +15,7 @@ interface RouteVisualLeg {
   fromHotelId: string;
   toHotelId: string;
   durationText: string;
+  mode: TransportMode;
 }
 
 interface RoutePoint {
@@ -24,6 +27,9 @@ interface MapCanvasProps {
   hotels: Hotel[];
   selectedHotelIds: string[];
   activeHotelId: string | null;
+  activeHotel: Hotel | null;
+  previewImages: string[];
+  transportMode: TransportMode;
   routeLegs: RouteVisualLeg[];
   routePath: RoutePoint[];
   onHotelSelect: (hotelId: string) => void;
@@ -75,6 +81,9 @@ export function MapCanvas({
   hotels,
   selectedHotelIds,
   activeHotelId,
+  activeHotel,
+  previewImages,
+  transportMode,
   routeLegs,
   routePath,
   onHotelSelect
@@ -82,14 +91,21 @@ export function MapCanvas({
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const markersRef = useRef<Map<string, google.maps.Marker>>(new Map());
-  const routeRef = useRef<google.maps.Polyline | null>(null);
+  const labelMarkersRef = useRef<Map<string, google.maps.Marker>>(new Map());
+  const chipMarkersRef = useRef<google.maps.Marker[]>([]);
+  const routeMainRef = useRef<google.maps.Polyline | null>(null);
+  const routeGlowRef = useRef<google.maps.Polyline | null>(null);
   const animationRef = useRef<number | null>(null);
+  const hasFittedRef = useRef(false);
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
   const selectedHotels = useMemo(
     () => hotels.filter((hotel) => selectedHotelIds.includes(hotel.id)),
     [hotels, selectedHotelIds]
   );
+  const googleMapsUrl = activeHotel
+    ? `https://www.google.com/maps/search/?api=1&query=${activeHotel.lat},${activeHotel.lng}`
+    : "#";
 
   useEffect(() => {
     if (!apiKey || !mapElementRef.current) {
@@ -116,6 +132,16 @@ export function MapCanvas({
             { featureType: "transit", stylers: [{ visibility: "off" }] }
           ]
         });
+
+        const bounds = new google.maps.LatLngBounds();
+        hotels.forEach((hotel) => {
+          bounds.extend({ lat: hotel.lat, lng: hotel.lng });
+        });
+
+        if (!bounds.isEmpty()) {
+          mapRef.current.fitBounds(bounds, 90);
+          hasFittedRef.current = true;
+        }
       })
       .catch(() => {
         mapRef.current = null;
@@ -124,7 +150,7 @@ export function MapCanvas({
     return () => {
       disposed = true;
     };
-  }, [apiKey]);
+  }, [apiKey, hotels]);
 
   useEffect(() => {
     if (!mapRef.current || !window.google?.maps) {
@@ -133,6 +159,7 @@ export function MapCanvas({
 
     const map = mapRef.current;
     const markers = markersRef.current;
+    const labelMarkers = labelMarkersRef.current;
     const selectedSet = new Set(selectedHotelIds);
 
     hotels.forEach((hotel) => {
@@ -155,11 +182,11 @@ export function MapCanvas({
 
       marker.setIcon({
         path: google.maps.SymbolPath.CIRCLE,
-        fillColor: isActive ? "#12355b" : isSelected ? "#2563eb" : "#94a3b8",
+        fillColor: isActive ? "#8f5724" : isSelected ? "#c48a4c" : "#8d9aa9",
         fillOpacity: 1,
-        strokeColor: "#ffffff",
-        strokeWeight: isActive ? 4 : isSelected ? 3 : 2,
-        scale: isActive ? 16 : isSelected ? 13 : 8
+        strokeColor: isActive ? "#fff7eb" : "#ffffff",
+        strokeWeight: isActive ? 5 : isSelected ? 3.5 : 2,
+        scale: isActive ? 18 : isSelected ? 14 : 8
       });
 
       marker.setLabel(
@@ -172,32 +199,83 @@ export function MapCanvas({
             }
           : null
       );
-      marker.setZIndex(isActive ? 200 : isSelected ? 120 : 80);
+      marker.setZIndex(isActive ? 240 : isSelected ? 160 : 80);
+
+      let labelMarker = labelMarkers.get(hotel.id);
+
+      if (!labelMarker) {
+        labelMarker = new google.maps.Marker({
+          map,
+          clickable: false,
+          icon: {
+            url:
+              "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='2' height='2'></svg>",
+            scaledSize: new google.maps.Size(2, 2),
+            anchor: new google.maps.Point(-26, 0),
+            labelOrigin: new google.maps.Point(0, 0)
+          },
+          zIndex: 260
+        });
+        labelMarkers.set(hotel.id, labelMarker);
+      }
+
+      labelMarker.setPosition({ lat: hotel.lat, lng: hotel.lng });
+      labelMarker.setLabel({
+        text: isSelected ? `${orderIndex + 1} ${hotel.city}` : hotel.city,
+        color: isActive ? "#5b3713" : isSelected ? "#71431c" : "#6f7c89",
+        fontSize: isSelected ? "12px" : "11px",
+        fontWeight: isSelected ? "700" : "600",
+        className: [
+          "map-label-chip",
+          isSelected ? "is-selected" : "is-available",
+          isActive ? "is-active" : ""
+        ]
+          .filter(Boolean)
+          .join(" ")
+      });
+
+      if (isSelected) {
+        labelMarker.setZIndex(isActive ? 300 : 270);
+      } else {
+        labelMarker.setZIndex(120);
+      }
     });
+  }, [activeHotelId, hotels, onHotelSelect, selectedHotelIds]);
+
+  useEffect(() => {
+    if (!mapRef.current || !window.google?.maps || hasFittedRef.current) {
+      return;
+    }
 
     const bounds = new google.maps.LatLngBounds();
-    const focusHotels = selectedHotels.length > 0 ? selectedHotels : hotels;
-
-    focusHotels.forEach((hotel) => {
+    hotels.forEach((hotel) => {
       bounds.extend({ lat: hotel.lat, lng: hotel.lng });
     });
 
     if (!bounds.isEmpty()) {
-      map.fitBounds(bounds, 110);
+      mapRef.current.fitBounds(bounds, 90);
+      hasFittedRef.current = true;
+      google.maps.event.trigger(mapRef.current, "resize");
     }
-
-    google.maps.event.trigger(map, "resize");
-  }, [activeHotelId, hotels, onHotelSelect, selectedHotelIds, selectedHotels]);
+  }, [hotels]);
 
   useEffect(() => {
     if (!mapRef.current || !window.google?.maps) {
       return;
     }
 
-    if (routeRef.current) {
-      routeRef.current.setMap(null);
-      routeRef.current = null;
+    if (routeMainRef.current) {
+      routeMainRef.current.setMap(null);
+      routeMainRef.current = null;
     }
+
+    if (routeGlowRef.current) {
+      routeGlowRef.current.setMap(null);
+      routeGlowRef.current = null;
+    }
+
+    chipMarkersRef.current.forEach((marker) => marker.setMap(null));
+    chipMarkersRef.current = [];
 
     if (animationRef.current) {
       window.clearInterval(animationRef.current);
@@ -209,39 +287,102 @@ export function MapCanvas({
     }
 
     const path =
-      routePath.length > 1
-        ? routePath
-        : selectedHotels.map((hotel) => ({ lat: hotel.lat, lng: hotel.lng }));
+      transportMode === "vuelo"
+        ? selectedHotels.flatMap((hotel, index, allHotels) => {
+            if (index === allHotels.length - 1) {
+              return [{ lat: hotel.lat, lng: hotel.lng }];
+            }
 
-    routeRef.current = new google.maps.Polyline({
+            const nextHotel = allHotels[index + 1];
+            const midLat = (hotel.lat + nextHotel.lat) / 2 + 1.6;
+            const midLng = (hotel.lng + nextHotel.lng) / 2;
+            return [
+              { lat: hotel.lat, lng: hotel.lng },
+              { lat: midLat, lng: midLng },
+              { lat: nextHotel.lat, lng: nextHotel.lng }
+            ];
+          })
+        : routePath.length > 1
+          ? routePath
+          : selectedHotels.map((hotel) => ({ lat: hotel.lat, lng: hotel.lng }));
+
+    routeGlowRef.current = new google.maps.Polyline({
       map: mapRef.current,
       path,
-      strokeOpacity: 0,
-      strokeWeight: 4,
+      strokeColor: transportMode === "vuelo" ? "#7aa6bb" : "#d7a364",
+      strokeOpacity: 0.2,
+      strokeWeight: transportMode === "vuelo" ? 8 : 10,
+      geodesic: transportMode === "vuelo"
+    });
+
+    routeMainRef.current = new google.maps.Polyline({
+      map: mapRef.current,
+      path,
+      strokeColor: transportMode === "vuelo" ? "#4e7a92" : "#b9742f",
+      strokeOpacity: transportMode === "vuelo" ? 0.9 : 0.82,
+      strokeWeight: transportMode === "vuelo" ? 4 : 5,
+      geodesic: transportMode === "vuelo",
       icons: [
         {
           icon: {
-            path: "M 0,-1 0,1",
-            strokeOpacity: 1,
-            strokeColor: "#2563eb",
-            scale: 3
+            path:
+              transportMode === "vuelo"
+                ? "M -1,0 1,0"
+                : "M 0,-1 0,1",
+            strokeOpacity: 0.8,
+            strokeColor: transportMode === "vuelo" ? "#d8eef7" : "#f2d7b0",
+            scale: transportMode === "vuelo" ? 4 : 3.4
           },
           offset: "0%",
-          repeat: "16px"
+          repeat: transportMode === "vuelo" ? "24px" : "18px"
         }
       ]
     });
 
+    routeLegs.forEach((leg) => {
+      const fromHotel = hotels.find((hotel) => hotel.id === leg.fromHotelId);
+      const toHotel = hotels.find((hotel) => hotel.id === leg.toHotelId);
+
+      if (!fromHotel || !toHotel) {
+        return;
+      }
+
+      const chipMarker = new google.maps.Marker({
+        map: mapRef.current,
+        position: {
+          lat: (fromHotel.lat + toHotel.lat) / 2,
+          lng: (fromHotel.lng + toHotel.lng) / 2
+        },
+        clickable: false,
+        icon: {
+          url:
+            "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='2' height='2'></svg>",
+          scaledSize: new google.maps.Size(2, 2),
+          labelOrigin: new google.maps.Point(0, 0)
+        },
+        label: {
+          text: `${leg.mode === "vuelo" ? "✈" : "🚗"} ${leg.durationText}`,
+          color: "#6a3f16",
+          fontSize: "11px",
+          fontWeight: "700",
+          className: "map-duration-chip"
+        },
+        zIndex: 280
+      });
+
+      chipMarkersRef.current.push(chipMarker);
+    });
+
     let offset = 0;
     animationRef.current = window.setInterval(() => {
-      if (!routeRef.current) {
+      if (!routeMainRef.current) {
         return;
       }
 
       offset = (offset + 1) % 100;
-      const icons = routeRef.current.get("icons");
+      const icons = routeMainRef.current.get("icons");
       icons[0].offset = `${offset}%`;
-      routeRef.current.set("icons", icons);
+      routeMainRef.current.set("icons", icons);
     }, 80);
 
     return () => {
@@ -250,10 +391,56 @@ export function MapCanvas({
         animationRef.current = null;
       }
     };
-  }, [routePath, selectedHotels]);
+  }, [hotels, routeLegs, routePath, selectedHotels, transportMode]);
 
   return (
     <div className="map-shell">
+      <div className="map-atmosphere" />
+      <div className="map-vignette" />
+      {activeHotel ? (
+        <div className="map-preview-overlay">
+          <div className="map-preview-header">
+            <div>
+              <span className="panel-kicker">Destination preview</span>
+              <h3>{activeHotel.name}</h3>
+              <p>
+                {activeHotel.city} · {activeHotel.tagline}
+              </p>
+            </div>
+            <div className="map-preview-actions">
+              <a
+                className="primary-button preview-primary preview-link"
+                href={googleMapsUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                View hotel
+              </a>
+              <a
+                className="ghost-button preview-link"
+                href={googleMapsUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Open in Google Maps
+              </a>
+            </div>
+          </div>
+          <div className="map-preview-carousel">
+            {previewImages.map((image, index) => (
+              <div key={`${activeHotel.id}-${index}`} className="map-preview-slide">
+                <Image
+                  alt={`${activeHotel.city} preview ${index + 1}`}
+                  className="map-preview-image"
+                  height={112}
+                  src={image}
+                  width={176}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {!apiKey ? (
         <div className="map-fallback">
           <div className="map-fallback-badge">Google Maps ready</div>

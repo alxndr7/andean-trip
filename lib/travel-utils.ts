@@ -1,10 +1,14 @@
 import { Hotel, Tour } from "@/lib/travel-data";
 
+export type TransportMode = "auto" | "vuelo";
+
 export interface RouteLeg {
   fromHotelId: string;
   toHotelId: string;
   durationHours: number;
   durationText: string;
+  summaryText: string;
+  mode: TransportMode;
 }
 
 export const HOURS_PER_DAY = 8;
@@ -68,7 +72,52 @@ export function haversineHours(from: Hotel, to: Hotel) {
   return (distanceKm * averageRoadFactor) / averageSpeedKmH;
 }
 
-export function buildFallbackLegs(hotels: Hotel[], hotelIds: string[]) {
+export function haversineDistanceKm(from: Hotel, to: Hotel) {
+  const toRadians = (value: number) => (value * Math.PI) / 180;
+  const earthRadiusKm = 6371;
+  const dLat = toRadians(to.lat - from.lat);
+  const dLng = toRadians(to.lng - from.lng);
+  const originLat = toRadians(from.lat);
+  const destinationLat = toRadians(to.lat);
+
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(originLat) *
+      Math.cos(destinationLat) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+
+  return 2 * earthRadiusKm * Math.asin(Math.sqrt(a));
+}
+
+export function flightHours(from: Hotel, to: Hotel) {
+  const distanceKm = haversineDistanceKm(from, to);
+  const airportTransferHours = 0.9;
+  const boardingHours = 0.7;
+  const cruiseSpeedKmH = 540;
+  return airportTransferHours + boardingHours + distanceKm / cruiseSpeedKmH;
+}
+
+export function formatDurationLabel(hours: number) {
+  const wholeHours = Math.floor(hours);
+  const minutes = Math.round((hours - wholeHours) * 60);
+
+  if (wholeHours === 0) {
+    return `${minutes}m`;
+  }
+
+  if (minutes === 0) {
+    return `${wholeHours}h`;
+  }
+
+  return `${wholeHours}h ${minutes}m`;
+}
+
+export function buildFallbackLegs(
+  hotels: Hotel[],
+  hotelIds: string[],
+  mode: TransportMode = "auto"
+) {
   return hotelIds.slice(0, -1).reduce<RouteLeg[]>((legs, hotelId, index) => {
     const fromHotel = getHotelById(hotels, hotelId);
     const toHotel = getHotelById(hotels, hotelIds[index + 1]);
@@ -77,13 +126,20 @@ export function buildFallbackLegs(hotels: Hotel[], hotelIds: string[]) {
       return legs;
     }
 
-    const durationHours = Number(haversineHours(fromHotel, toHotel).toFixed(1));
+    const rawHours =
+      mode === "vuelo" ? flightHours(fromHotel, toHotel) : haversineHours(fromHotel, toHotel);
+    const durationHours = Number(rawHours.toFixed(1));
+    const durationText = formatDurationLabel(durationHours);
 
     legs.push({
       fromHotelId: fromHotel.id,
       toHotelId: toHotel.id,
       durationHours,
-      durationText: `${durationHours.toFixed(1)}h`
+      durationText,
+      summaryText: `${fromHotel.city} → ${toHotel.city} · ${durationText} ${
+        mode === "vuelo" ? "flight" : "drive"
+      }`,
+      mode
     });
 
     return legs;
