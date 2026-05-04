@@ -350,9 +350,8 @@ export function TravelPlanner() {
           </div>
 
           <div className="journey-summary">
-            <span>{selectedHotelIds.length} hotels</span>
-            <span>{formatHours(totalTravelHours)} transfers</span>
-            <span>{getTravelDays(totalTravelHours)} travel days</span>
+            <span>{selectedHotelIds.length} stops</span>
+            <span>{totalDays} days</span>
           </div>
 
           <div className="hotel-stack">
@@ -426,13 +425,6 @@ export function TravelPlanner() {
 
                 <div className="hotel-journal-row">
                   <span>{summary.hotel.region}</span>
-                  <span>{summary.hotel.altitude}</span>
-                  <span>{summary.hotel.bestFor}</span>
-                </div>
-
-                <div className="hotel-hours">
-                  <span>{formatHours(summary.totalHours)} of tours</span>
-                  <span>{summary.tours.length} experiences</span>
                 </div>
 
                 <div className="tour-list">
@@ -485,13 +477,6 @@ export function TravelPlanner() {
             <div>
               <span className="panel-kicker">Route map</span>
               <h2>Peru hotel network</h2>
-            </div>
-            <div className="route-inline">
-              {selectedHotels.map((hotel, index) => (
-                <span key={hotel.id}>
-                  {index + 1}. {hotel.city}
-                </span>
-              ))}
             </div>
           </div>
 
@@ -550,11 +535,6 @@ export function TravelPlanner() {
                   <h2>{activeHotel.city}</h2>
                   <p>{activeHotel.name}</p>
                 </div>
-                <div className="hotel-concierge-badges">
-                  <span>Luxury stay</span>
-                  <span>{activeHotel.category}</span>
-                  <span>{activeHotel.bestFor}</span>
-                </div>
               </div>
 
               <div className="detail-hero">
@@ -568,11 +548,9 @@ export function TravelPlanner() {
                 <div className="detail-copy">
                   <strong>{activeHotel.tagline}</strong>
                   <p>{activeHotel.description}</p>
-                  <div className="preview-badges detail-badges">
-                    <span>{activeHotel.altitude}</span>
-                    <span>{activeHotel.region}</span>
-                    <span>{activeHotel.category}</span>
-                  </div>
+                  <small className="detail-meta">
+                    {activeHotel.altitude} · {activeHotel.category}
+                  </small>
                 </div>
               </div>
 
@@ -631,7 +609,6 @@ export function TravelPlanner() {
           <div className="suggestions-card">
             <div className="suggestions-heading">
               <span>Smart suggestions</span>
-              <strong>Adaptive</strong>
             </div>
 
             {activeHotel && suggestions.addTourSuggestion ? (

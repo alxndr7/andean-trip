@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Hotel } from "@/lib/travel-data";
 import { TransportMode } from "@/lib/travel-utils";
 
@@ -97,6 +97,7 @@ export function MapCanvas({
   const routeGlowRef = useRef<google.maps.Polyline | null>(null);
   const animationRef = useRef<number | null>(null);
   const hasFittedRef = useRef(false);
+  const [mapReady, setMapReady] = useState(false);
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
   const selectedHotels = useMemo(
@@ -128,8 +129,12 @@ export function MapCanvas({
           fullscreenControl: false,
           clickableIcons: false,
           styles: [
+            { elementType: "geometry", stylers: [{ saturation: -18 }, { lightness: 8 }] },
+            { elementType: "labels.text.fill", stylers: [{ saturation: -50 }, { lightness: 18 }] },
+            { elementType: "labels.text.stroke", stylers: [{ visibility: "off" }] },
             { featureType: "poi", stylers: [{ visibility: "off" }] },
-            { featureType: "transit", stylers: [{ visibility: "off" }] }
+            { featureType: "transit", stylers: [{ visibility: "off" }] },
+            { featureType: "road", elementType: "labels", stylers: [{ visibility: "off" }] }
           ]
         });
 
@@ -142,9 +147,12 @@ export function MapCanvas({
           mapRef.current.fitBounds(bounds, 90);
           hasFittedRef.current = true;
         }
+
+        setMapReady(true);
       })
       .catch(() => {
         mapRef.current = null;
+        setMapReady(false);
       });
 
     return () => {
@@ -153,7 +161,7 @@ export function MapCanvas({
   }, [apiKey, hotels]);
 
   useEffect(() => {
-    if (!mapRef.current || !window.google?.maps) {
+    if (!mapReady || !mapRef.current || !window.google?.maps) {
       return;
     }
 
@@ -183,10 +191,10 @@ export function MapCanvas({
       marker.setIcon({
         path: google.maps.SymbolPath.CIRCLE,
         fillColor: isActive ? "#8f5724" : isSelected ? "#c48a4c" : "#8d9aa9",
-        fillOpacity: 1,
-        strokeColor: isActive ? "#fff7eb" : "#ffffff",
-        strokeWeight: isActive ? 5 : isSelected ? 3.5 : 2,
-        scale: isActive ? 18 : isSelected ? 14 : 8
+        fillOpacity: isSelected ? 1 : 0.78,
+        strokeColor: isActive ? "#fff7eb" : isSelected ? "#ffffff" : "#f8fafc",
+        strokeWeight: isActive ? 5 : isSelected ? 3.5 : 2.5,
+        scale: isActive ? 19 : isSelected ? 15 : 8.5
       });
 
       marker.setLabel(
@@ -240,10 +248,10 @@ export function MapCanvas({
         labelMarker.setZIndex(120);
       }
     });
-  }, [activeHotelId, hotels, onHotelSelect, selectedHotelIds]);
+  }, [activeHotelId, hotels, mapReady, onHotelSelect, selectedHotelIds]);
 
   useEffect(() => {
-    if (!mapRef.current || !window.google?.maps || hasFittedRef.current) {
+    if (!mapReady || !mapRef.current || !window.google?.maps || hasFittedRef.current) {
       return;
     }
 
@@ -257,10 +265,10 @@ export function MapCanvas({
       hasFittedRef.current = true;
       google.maps.event.trigger(mapRef.current, "resize");
     }
-  }, [hotels]);
+  }, [hotels, mapReady]);
 
   useEffect(() => {
-    if (!mapRef.current || !window.google?.maps) {
+    if (!mapReady || !mapRef.current || !window.google?.maps) {
       return;
     }
 
@@ -391,14 +399,14 @@ export function MapCanvas({
         animationRef.current = null;
       }
     };
-  }, [hotels, routeLegs, routePath, selectedHotels, transportMode]);
+  }, [hotels, mapReady, routeLegs, routePath, selectedHotels, transportMode]);
 
   return (
     <div className="map-shell">
       <div className="map-atmosphere" />
       <div className="map-vignette" />
       {activeHotel ? (
-        <div className="map-preview-overlay">
+        <div className="map-preview-overlay" key={activeHotel.id}>
           <div className="map-preview-header">
             <div>
               <span className="panel-kicker">Destination preview</span>
