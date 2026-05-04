@@ -373,8 +373,8 @@ export function TravelPlanner() {
               >
                 <div className="hotel-accent-line" />
                 <div className="hotel-card-top">
-                  <div className="hotel-order">{index + 1}</div>
-                  <div className="hotel-card-identity">
+                  <div className="hotel-card-main">
+                    <div className="hotel-order">{index + 1}</div>
                     <Image
                       alt={summary.hotel.city}
                       className="hotel-thumb"
@@ -382,15 +382,19 @@ export function TravelPlanner() {
                       src={summary.hotel.image}
                       width={56}
                     />
-                    <div>
+                    <div className="hotel-card-identity">
                       <span className="stop-kicker">Stop {index + 1}</span>
                       <h3>{summary.hotel.city}</h3>
                       <p>{summary.hotel.name}</p>
                     </div>
                   </div>
                   <div className="hotel-card-actions">
-                    <div className="hotel-days">{formatDays(summary.totalDays)}</div>
-                    <span className="hotel-hours-inline">{formatHours(summary.totalHours)}</span>
+                    <div className="hotel-card-stats">
+                      <div className="hotel-days">{formatDays(summary.totalDays)}</div>
+                      <span className="hotel-hours-inline">
+                        {formatHours(summary.totalHours)} tours
+                      </span>
+                    </div>
                     <div className="order-controls">
                       <button
                         aria-label={`Move ${summary.hotel.city} up`}
@@ -441,7 +445,7 @@ export function TravelPlanner() {
                       <div className="tour-item-icon">
                         {tour.type === "Full day" ? "FD" : "HD"}
                       </div>
-                      <div>
+                      <div className="tour-item-copy">
                         <strong>{tour.name}</strong>
                         <small>
                           {tour.type} · {formatHours(tour.durationHours)}
