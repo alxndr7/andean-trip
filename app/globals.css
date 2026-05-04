@@ -1,0 +1,586 @@
+:root {
+  --bg: #eef3f8;
+  --surface: rgba(255, 255, 255, 0.94);
+  --surface-strong: #ffffff;
+  --line: rgba(18, 53, 91, 0.12);
+  --line-strong: rgba(18, 53, 91, 0.2);
+  --text: #12355b;
+  --muted: #5e7288;
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --warm: #f97316;
+  --success: #16a34a;
+  --shadow: 0 20px 40px rgba(18, 53, 91, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  font-family: Arial, Helvetica, sans-serif;
+  background:
+    radial-gradient(circle at top left, rgba(37, 99, 235, 0.1), transparent 28%),
+    radial-gradient(circle at top right, rgba(249, 115, 22, 0.12), transparent 26%),
+    linear-gradient(180deg, #f7fafc 0%, #eef3f8 100%);
+  color: var(--text);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.planner-page {
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.planner-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 18px;
+}
+
+.planner-header h1 {
+  margin: 6px 0 0;
+  max-width: 720px;
+  font-size: clamp(2rem, 3vw, 3.4rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.eyebrow,
+.panel-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.83rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.trip-metrics {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.metric-card,
+.panel,
+.suggestions-card,
+.empty-card,
+.hotel-card,
+.tour-card,
+.map-route-overlay,
+.map-fallback,
+.alert-card {
+  background: var(--surface);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.metric-card {
+  min-width: 150px;
+  padding: 14px 16px;
+  border-radius: 18px;
+}
+
+.metric-card span,
+.metric-card small {
+  display: block;
+  color: var(--muted);
+}
+
+.metric-card strong {
+  display: block;
+  margin: 4px 0;
+  font-size: 1.45rem;
+}
+
+.ghost-button,
+.primary-button,
+.text-button,
+.map-fallback-pin {
+  border: 0;
+  transition:
+    transform 140ms ease,
+    background 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.ghost-button {
+  align-self: center;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+
+.ghost-button:hover,
+.primary-button:hover,
+.text-button:hover,
+.map-fallback-pin:hover {
+  transform: translateY(-1px);
+}
+
+.planner-shell {
+  display: grid;
+  grid-template-columns: 340px minmax(520px, 1fr) 380px;
+  gap: 18px;
+  min-height: calc(100vh - 154px);
+}
+
+.panel {
+  border-radius: 26px;
+  padding: 18px;
+  overflow: hidden;
+}
+
+.itinerary-panel,
+.detail-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.panel-header h2 {
+  margin: 4px 0;
+  font-size: 1.5rem;
+}
+
+.panel-header p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.journey-summary,
+.route-inline,
+.tour-meta,
+.hotel-hours,
+.transfer-chip,
+.tours-heading,
+.suggestions-heading,
+.map-fallback-badge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.journey-summary span,
+.route-inline span,
+.tour-meta span,
+.hotel-hours span,
+.transfer-chip,
+.map-fallback-badge {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(18, 53, 91, 0.06);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.hotel-stack,
+.tour-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+}
+
+.hotel-card {
+  padding: 16px;
+  border-radius: 22px;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.hotel-card:hover,
+.tour-card:hover {
+  transform: translateY(-2px);
+}
+
+.hotel-card.is-active {
+  border-color: rgba(37, 99, 235, 0.44);
+  box-shadow: 0 24px 42px rgba(37, 99, 235, 0.12);
+}
+
+.hotel-card-top {
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.hotel-order {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3b82f6, #2563eb);
+  color: #fff;
+  font-weight: 700;
+}
+
+.hotel-card h3,
+.tour-card h3 {
+  margin: 0;
+}
+
+.hotel-card p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.hotel-days {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.tour-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.tour-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(18, 53, 91, 0.04);
+}
+
+.tour-item strong,
+.tour-item small {
+  display: block;
+}
+
+.tour-item small,
+.tour-empty,
+.suggestion-empty {
+  color: var(--muted);
+}
+
+.text-button {
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.alert-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.22);
+  color: #8a4312;
+}
+
+.transfer-chip {
+  margin-top: 14px;
+  display: inline-flex;
+}
+
+.map-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-shell {
+  position: relative;
+  flex: 1;
+  min-height: 640px;
+  border-radius: 26px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(18, 53, 91, 0.04)),
+    #dbe7f3;
+}
+
+.map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.map-canvas.is-hidden {
+  visibility: hidden;
+}
+
+.map-route-overlay {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  padding: 14px;
+  border-radius: 18px;
+}
+
+.map-route-overlay > span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.map-route-leg {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.9rem;
+}
+
+.map-route-leg + .map-route-leg {
+  margin-top: 8px;
+}
+
+.map-route-leg small {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.map-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(241, 245, 249, 0.94)),
+    linear-gradient(180deg, rgba(37, 99, 235, 0.05), rgba(249, 115, 22, 0.05));
+}
+
+.map-fallback h3 {
+  margin: 14px 0 8px;
+  font-size: 1.7rem;
+}
+
+.map-fallback p {
+  max-width: 480px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.map-fallback-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.map-fallback-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(18, 53, 91, 0.08);
+  color: var(--text);
+}
+
+.map-fallback-pin.is-active {
+  background: rgba(37, 99, 235, 0.12);
+  border-color: rgba(37, 99, 235, 0.28);
+}
+
+.map-fallback-pin small {
+  color: var(--muted);
+}
+
+.detail-hero {
+  overflow: hidden;
+  border-radius: 22px;
+  background: rgba(18, 53, 91, 0.04);
+  border: 1px solid rgba(18, 53, 91, 0.08);
+}
+
+.detail-image,
+.tour-card-image {
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+
+.detail-copy {
+  padding: 16px;
+}
+
+.detail-copy strong {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.detail-copy p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.tours-heading {
+  justify-content: space-between;
+  margin: 18px 0 12px;
+}
+
+.tour-card {
+  overflow: hidden;
+  border-radius: 22px;
+}
+
+.tour-card.is-added {
+  border-color: rgba(22, 163, 74, 0.26);
+}
+
+.tour-card-body {
+  padding: 14px;
+}
+
+.tour-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tour-card-header span {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.tour-card-body p {
+  margin: 10px 0 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.primary-button {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.primary-button.is-disabled,
+.primary-button:disabled {
+  background: rgba(22, 163, 74, 0.14);
+  color: var(--success);
+  cursor: default;
+}
+
+.suggestions-card {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 22px;
+}
+
+.suggestion-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+.suggestion-row + .suggestion-row {
+  border-top: 1px solid rgba(18, 53, 91, 0.08);
+}
+
+.suggestion-row p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.empty-card {
+  padding: 22px;
+  border-radius: 22px;
+}
+
+.empty-card h3 {
+  margin: 0 0 8px;
+}
+
+.empty-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 1240px) {
+  .planner-shell {
+    grid-template-columns: 320px 1fr;
+  }
+
+  .detail-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 920px) {
+  .planner-page {
+    padding: 16px;
+  }
+
+  .planner-header,
+  .trip-metrics,
+  .planner-shell {
+    flex-direction: column;
+    display: flex;
+  }
+
+  .planner-shell {
+    gap: 16px;
+  }
+
+  .map-shell {
+    min-height: 460px;
+  }
+
+  .map-fallback-grid {
+    grid-template-columns: 1fr;
+  }
+}
