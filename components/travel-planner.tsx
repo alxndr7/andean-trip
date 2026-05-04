@@ -6,14 +6,18 @@ import { useEffect, useMemo, useState } from "react";
 import { MapCanvas } from "@/components/map-canvas";
 import { Hotel, hotels } from "@/lib/travel-data";
 import {
+  buildDayTimeline,
   buildFallbackLegs,
   formatDays,
   formatHours,
   getHotelById,
   getHotelDays,
+  getDayIntensity,
   getPacingSuggestion,
   getTotalTourHours,
   getTotalTravelHours,
+  getTourTypeLabel,
+  getTourTypeShortLabel,
   getTravelDays,
   getTripDays,
   getToursByIds,
@@ -28,6 +32,110 @@ interface PlannerSuggestions {
   addTourSuggestion: Hotel["tours"][number] | null;
   routeSuggestion: { sequence: string[]; hours: number } | null;
   extraHotelSuggestion: Hotel | null;
+}
+
+function DayTimeline({
+  hotel,
+  tours,
+  onClose
+}: {
+  hotel: Hotel;
+  tours: Hotel["tours"];
+  onClose: () => void;
+}) {
+  const timelineItems = useMemo(() => buildDayTimeline(tours), [tours]);
+  const totalHours = useMemo(() => getTotalTourHours(tours), [tours]);
+  const intensity = useMemo(() => getDayIntensity(totalHours), [totalHours]);
+
+  if (tours.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="day-preview-layer" onClick={onClose}>
+      <aside className="day-preview-drawer" onClick={(event) => event.stopPropagation()}>
+        <div className="day-preview-top">
+          <div className="day-preview-heading">
+            <span className="panel-kicker">Day preview</span>
+            <div className="day-preview-title-row">
+              <div>
+                <h2>{hotel.city}</h2>
+                <p>{hotel.name}</p>
+              </div>
+              <div className={`timeline-intensity is-${intensity.toLowerCase()}`}>
+                {intensity}
+              </div>
+            </div>
+          </div>
+          <div className="day-preview-top-actions">
+            <button className="ghost-button secondary-inline" onClick={onClose} type="button">
+              Collapse
+            </button>
+            <button
+              aria-label="Close day preview"
+              className="tour-detail-close day-preview-close"
+              onClick={onClose}
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <div className="day-preview-summary">
+          <div className="day-preview-stat">
+            <span>Hotel</span>
+            <strong>{hotel.city}</strong>
+          </div>
+          <div className="day-preview-stat">
+            <span>Total planned</span>
+            <strong>{formatHours(totalHours)}</strong>
+          </div>
+          <div className="day-preview-stat">
+            <span>Experiences</span>
+            <strong>{tours.length}</strong>
+          </div>
+        </div>
+
+        <div className="day-preview-sequence">
+          {timelineItems.map((item, index) => (
+            <article
+              key={`${item.time}-${item.label}-${index}`}
+              className={`day-preview-step is-${item.kind}`}
+              style={{ animationDelay: `${index * 70}ms` }}
+            >
+              <div className="day-preview-time">{item.time}</div>
+              <div className="day-preview-card">
+                <span className="day-preview-icon">{item.icon}</span>
+                <div className="day-preview-copy">
+                  <strong>{item.label}</strong>
+                  <p>
+                    {item.kind === "tour"
+                      ? "Guided experience anchored in your hotel stay."
+                      : item.kind === "gap"
+                        ? "A natural pause to breathe, eat or reset the pace."
+                        : "A grounding moment that frames the day."}
+                  </p>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        <div className="day-preview-footer">
+          <button className="ghost-button secondary-inline" type="button">
+            Add break
+          </button>
+          <button className="ghost-button secondary-inline" type="button">
+            Optimize day
+          </button>
+          <button className="primary-button" onClick={onClose} type="button">
+            Close
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
 }
 
 function getDirectionsService(apiKeyPresent: boolean) {
@@ -47,11 +155,21 @@ function getHotelPreviewImages(hotel: Hotel) {
 }
 
 function buildTourJourney(tour: Hotel["tours"][number], hotel: Hotel) {
+  if (tour.blocks?.length) {
+    return tour.blocks.map((block, index) =>
+      index === 0
+        ? `${block.label} from ${hotel.name}`
+        : block.label
+    );
+  }
+
   return [
     `Departure from ${hotel.name}`,
-    tour.type === "Full day"
+    tour.type === "full_day"
       ? `Main experience: ${tour.name} with guided highlights`
-      : `Main activity: ${tour.name} at a slower half-day rhythm`,
+      : tour.type === "night"
+        ? `Evening experience: ${tour.name} with a relaxed after-dark pace`
+        : `Main activity: ${tour.name} at a slower half-day rhythm`,
     `Return to ${hotel.city} hotel base`
   ];
 }
@@ -83,6 +201,7 @@ export function TravelPlanner() {
   );
   const [transportMode, setTransportMode] = useState<TransportMode>("auto");
   const [expandedTourId, setExpandedTourId] = useState<string | null>(null);
+  const [dayPreviewHotelId, setDayPreviewHotelId] = useState<string | null>(null);
   const [totalHours, setTotalHours] = useState(0);
   const [totalDays, setTotalDays] = useState(0);
 
@@ -212,6 +331,8 @@ export function TravelPlanner() {
     activeHotel && expandedTourId
       ? activeHotel.tours.find((tour) => tour.id === expandedTourId) ?? null
       : null;
+  const dayPreviewHotel = dayPreviewHotelId ? getHotelById(hotels, dayPreviewHotelId) ?? null : null;
+  const dayPreviewTours = dayPreviewHotel ? getToursByIds(dayPreviewHotel, itinerary[dayPreviewHotel.id] ?? []) : [];
 
   useEffect(() => {
     if (!expandedTourId) {
@@ -231,6 +352,21 @@ export function TravelPlanner() {
   useEffect(() => {
     setExpandedTourId(null);
   }, [selectedHotelId]);
+
+  useEffect(() => {
+    if (!dayPreviewHotelId) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDayPreviewHotelId(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [dayPreviewHotelId]);
 
   const suggestions = useMemo<PlannerSuggestions>(() => {
     if (!activeHotel) {
@@ -476,6 +612,18 @@ export function TravelPlanner() {
 
                 <div className="hotel-journal-row">
                   <span>{summary.hotel.region}</span>
+                  {summary.tours.length > 0 ? (
+                    <button
+                      className="text-button hotel-preview-trigger"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setDayPreviewHotelId(summary.hotel.id);
+                      }}
+                      type="button"
+                    >
+                      Preview day
+                    </button>
+                  ) : null}
                 </div>
 
                 <div className="tour-list">
@@ -486,12 +634,12 @@ export function TravelPlanner() {
                   {summary.tours.map((tour) => (
                     <div key={tour.id} className="tour-item">
                       <div className="tour-item-icon">
-                        {tour.type === "Full day" ? "FD" : "HD"}
+                        {getTourTypeShortLabel(tour.type)}
                       </div>
                       <div className="tour-item-copy">
                         <strong>{tour.name}</strong>
                         <small>
-                          {tour.type} · {formatHours(tour.durationHours)}
+                          {getTourTypeLabel(tour.type)} · {formatHours(tour.durationHours)}
                         </small>
                       </div>
                       <button
@@ -629,7 +777,7 @@ export function TravelPlanner() {
                           <span>{formatHours(tour.durationHours)}</span>
                         </div>
                         <div className="tour-meta">
-                          <span>{tour.type}</span>
+                          <span>{getTourTypeLabel(tour.type)}</span>
                           <span>{tour.tags.join(" · ")}</span>
                         </div>
                         <p>{tour.description}</p>
@@ -783,7 +931,7 @@ export function TravelPlanner() {
                 </div>
                 <div className="tour-detail-meta">
                   <span>{formatHours(expandedTour.durationHours)}</span>
-                  <span>{expandedTour.type}</span>
+                  <span>{getTourTypeLabel(expandedTour.type)}</span>
                 </div>
               </div>
 
@@ -859,6 +1007,14 @@ export function TravelPlanner() {
             </div>
           </aside>
         </div>
+      ) : null}
+
+      {dayPreviewHotel && dayPreviewTours.length > 0 ? (
+        <DayTimeline
+          hotel={dayPreviewHotel}
+          onClose={() => setDayPreviewHotelId(null)}
+          tours={dayPreviewTours}
+        />
       ) : null}
     </main>
   );

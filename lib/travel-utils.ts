@@ -1,4 +1,4 @@
-import { Hotel, Tour } from "@/lib/travel-data";
+import { Hotel, Tour, TourType } from "@/lib/travel-data";
 
 export type TransportMode = "auto" | "vuelo";
 
@@ -9,6 +9,13 @@ export interface RouteLeg {
   durationText: string;
   summaryText: string;
   mode: TransportMode;
+}
+
+export interface DayTimelineItem {
+  time: string;
+  label: string;
+  kind: "system" | "tour" | "gap";
+  icon: string;
 }
 
 export const HOURS_PER_DAY = 8;
@@ -40,6 +47,45 @@ export function formatDays(days: number) {
 
 export function formatHours(hours: number) {
   return `${hours.toFixed(hours % 1 === 0 ? 0 : 1)}h`;
+}
+
+export function getTourTypeLabel(type: TourType) {
+  switch (type) {
+    case "full_day":
+      return "Full day";
+    case "half_day":
+      return "Half day";
+    case "night":
+      return "Night";
+    default:
+      return type;
+  }
+}
+
+export function getTourTypeShortLabel(type: TourType) {
+  switch (type) {
+    case "full_day":
+      return "FD";
+    case "half_day":
+      return "HD";
+    case "night":
+      return "NT";
+    default:
+      return "TR";
+  }
+}
+
+export function getTourTypeIcon(type: TourType) {
+  switch (type) {
+    case "full_day":
+      return "Sun";
+    case "half_day":
+      return "Path";
+    case "night":
+      return "Moon";
+    default:
+      return "Trip";
+  }
 }
 
 export function getTravelDays(totalTravelHours: number) {
@@ -178,6 +224,101 @@ export function getPacingSuggestion(totalHours: number, totalDays: number) {
   }
 
   return null;
+}
+
+function timeToMinutes(value: string) {
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+function minutesToTime(totalMinutes: number) {
+  const normalized = ((totalMinutes % (24 * 60)) + 24 * 60) % (24 * 60);
+  const hours = Math.floor(normalized / 60);
+  const minutes = normalized % 60;
+  return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
+}
+
+export function getDayIntensity(totalHours: number) {
+  if (totalHours >= 9) {
+    return "Intense";
+  }
+
+  if (totalHours >= 5.5) {
+    return "Balanced";
+  }
+
+  return "Relaxed";
+}
+
+export function buildDayTimeline(tours: Tour[]) {
+  const items: DayTimelineItem[] = [];
+
+  if (tours.length === 0) {
+    return items;
+  }
+
+  let currentMinutes = timeToMinutes("08:00");
+  items.push({
+    time: "08:00",
+    label: "Breakfast and hotel prep",
+    kind: "system",
+    icon: "Meal"
+  });
+  currentMinutes += 60;
+
+  tours.forEach((tour) => {
+    const preferredStart = tour.startTime ? timeToMinutes(tour.startTime) : null;
+
+    if (preferredStart && preferredStart > currentMinutes) {
+      items.push({
+        time: minutesToTime(currentMinutes),
+        label:
+          preferredStart - currentMinutes >= 90 ? "Free time and slow reset" : "Short break",
+        kind: "gap",
+        icon: "Pause"
+      });
+      currentMinutes = preferredStart;
+    }
+
+    if (tour.blocks?.length) {
+      tour.blocks.forEach((block, index) => {
+        items.push({
+          time: minutesToTime(currentMinutes),
+          label: index === 0 ? `${tour.name} · ${block.label}` : block.label,
+          kind: "tour",
+          icon: getTourTypeIcon(tour.type)
+        });
+        currentMinutes += Math.round(block.durationHours * 60);
+      });
+    } else {
+      items.push({
+        time: minutesToTime(currentMinutes),
+        label: tour.name,
+        kind: "tour",
+        icon: getTourTypeIcon(tour.type)
+      });
+      currentMinutes += Math.round(tour.durationHours * 60);
+    }
+
+    if (tour.type !== "night" && currentMinutes < timeToMinutes("19:00")) {
+      items.push({
+        time: minutesToTime(currentMinutes),
+        label: "Free time at the hotel",
+        kind: "gap",
+        icon: "Pause"
+      });
+      currentMinutes += 30;
+    }
+  });
+
+  items.push({
+    time: minutesToTime(currentMinutes),
+    label: tours.some((tour) => tour.type === "night") ? "Late return and rest" : "Golden hour unwind",
+    kind: "system",
+    icon: "Rest"
+  });
+
+  return items;
 }
 
 export function permutations<T>(items: T[]): T[][] {
