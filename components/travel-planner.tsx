@@ -307,6 +307,10 @@ export function TravelPlanner() {
   const googleMapsUrl = activeHotel
     ? `https://www.google.com/maps/search/?api=1&query=${activeHotel.lat},${activeHotel.lng}`
     : null;
+  const routeSummary =
+    selectedHotels.length > 0
+      ? selectedHotels.map((hotel) => hotel.city).join(" → ")
+      : "Select hotels on map";
   const pageStyle = activeHotel
       ? ({
           "--destination-accent": activeHotel.accent,
@@ -319,20 +323,17 @@ export function TravelPlanner() {
   return (
     <main className="planner-page" style={pageStyle}>
       <header className="planner-header">
-        <div>
-          <span className="eyebrow">Hotel-first multi-destination planner</span>
-          <h1>Build the trip around hotels and their tours</h1>
+        <div className="topbar-brand">
+          <span className="brand-mark">A</span>
+          <span className="brand-name">Andean Planner</span>
         </div>
+        <div className="topbar-route">{routeSummary}</div>
         <div className="trip-metrics">
           <div className="metric-card">
-            <span>Total trip</span>
             <strong>{totalDays} days</strong>
-            <small>{selectedHotelIds.length} hotels selected</small>
           </div>
           <div className="metric-card">
-            <span>Total hours</span>
             <strong>{formatHours(totalHours)}</strong>
-            <small>{totalHotelDays} hotel days</small>
           </div>
           <button className="ghost-button" onClick={handleClearTrip} type="button">
             Clear itinerary
@@ -344,8 +345,7 @@ export function TravelPlanner() {
         <aside className="panel itinerary-panel">
           <div className="panel-header">
             <div>
-              <span className="panel-kicker">Your journey</span>
-              <h2>{totalDays} days planned</h2>
+              <span className="panel-kicker">Journey</span>
             </div>
           </div>
 
@@ -473,14 +473,8 @@ export function TravelPlanner() {
         </aside>
 
         <section className="panel map-panel">
-          <div className="panel-header">
-            <div>
-              <span className="panel-kicker">Route map</span>
-              <h2>Peru hotel network</h2>
-            </div>
-          </div>
-
           <div className="transport-toolbar">
+            <span className="map-caption">Peru hotel network</span>
             <span className="transport-label">Transport</span>
             <div className="transport-switch">
               <button
@@ -530,11 +524,7 @@ export function TravelPlanner() {
           {activeHotel ? (
             <>
               <div className="panel-header">
-                <div>
-                  <span className="panel-kicker">{activeHotel.region}</span>
-                  <h2>{activeHotel.city}</h2>
-                  <p>{activeHotel.name}</p>
-                </div>
+                <span className="panel-kicker">Tours</span>
               </div>
 
               <div className="detail-hero">
@@ -546,7 +536,10 @@ export function TravelPlanner() {
                   width={480}
                 />
                 <div className="detail-copy">
-                  <strong>{activeHotel.tagline}</strong>
+                  <strong>{activeHotel.name}</strong>
+                  <p className="detail-location">
+                    {activeHotel.city} · {activeHotel.region}
+                  </p>
                   <p>{activeHotel.description}</p>
                   <small className="detail-meta">
                     {activeHotel.altitude} · {activeHotel.category}
