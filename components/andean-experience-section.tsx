@@ -146,6 +146,7 @@ export function AndeanExperienceSection({
   const [journeyActive, setJourneyActive] = useState(false);
   const [journeyCompleted, setJourneyCompleted] = useState(false);
   const [roadRouteCoordinates, setRoadRouteCoordinates] = useState<[number, number][] | null>(null);
+  const [revealedStopIds, setRevealedStopIds] = useState<string[]>([]);
 
   const selectedHotel = useMemo(
     () => andeanHotels.find((hotel) => hotel.id === selectedHotelId) ?? null,
@@ -214,10 +215,11 @@ export function AndeanExperienceSection({
     if (!selectedTour) {
       setHighlightedStopId(null);
       setVehicleProgress(0);
+      setRevealedStopIds([]);
       return;
     }
 
-    setHighlightedStopId(selectedTour.stops[0]?.id ?? null);
+    setHighlightedStopId(null);
   }, [selectedTour]);
 
   useEffect(() => {
@@ -263,33 +265,74 @@ export function AndeanExperienceSection({
       return;
     }
     const finalStopId = selectedTour?.stops[selectedTour.stops.length - 1]?.id ?? null;
+    const stopIndexes = routeMeta.stopRouteIndexes;
+    const stopIds = selectedTour?.stops.map((stop) => stop.id) ?? [];
+    const autoMode = transportMode === "auto";
+    const frameStep = autoMode ? 2 : 1;
+    const baseDelay = autoMode ? 58 : 165;
+    const revealLead = autoMode ? 12 : 5;
+    const stopPause = autoMode ? 340 : 240;
 
     let frame = 0;
-    const interval = window.setInterval(() => {
-      frame += 1;
-      setVehicleProgress(frame);
+    let timeoutId: number | null = null;
+    let revealedCursor = 0;
+    const revealedLocal = new Set<string>();
 
-      if (frame % 4 === 0) {
+    setRevealedStopIds([]);
+
+    const tick = (delay: number) => {
+      timeoutId = window.setTimeout(() => {
+        frame = Math.min(frame + frameStep, coordinates.length - 1);
+        setVehicleProgress(frame);
+
         const coordinate = coordinates[Math.min(frame, coordinates.length - 1)] as [number, number];
         mapRef.current?.easeTo({
           center: coordinate,
-          duration: transportMode === "vuelo" ? 260 : 220,
-          zoom: transportMode === "vuelo" ? 9.8 : 10.2,
+          duration: autoMode ? 160 : 240,
+          zoom: autoMode ? 10.8 : 9.8,
           pitch: 60,
           bearing: transportMode === "vuelo" ? -10 : -18,
           essential: true
         });
-      }
 
-      if (frame >= coordinates.length - 1) {
-        window.clearInterval(interval);
-        setJourneyActive(false);
-        setJourneyCompleted(true);
-        setHighlightedStopId(finalStopId);
-      }
-    }, transportMode === "vuelo" ? 170 : 115);
+        let nextDelay = baseDelay;
+        const nextStopIndex = stopIndexes[revealedCursor];
+        const nextStopId = stopIds[revealedCursor];
 
-    return () => window.clearInterval(interval);
+        if (
+          nextStopIndex !== undefined &&
+          nextStopId &&
+          frame >= Math.max(0, nextStopIndex - revealLead)
+        ) {
+          revealedLocal.add(nextStopId);
+          setRevealedStopIds(Array.from(revealedLocal));
+          setHighlightedStopId(nextStopId);
+          revealedCursor += 1;
+          nextDelay = stopPause;
+        }
+
+        if (frame >= coordinates.length - 1) {
+          if (finalStopId) {
+            revealedLocal.add(finalStopId);
+            setRevealedStopIds(Array.from(revealedLocal));
+          }
+          setJourneyActive(false);
+          setJourneyCompleted(true);
+          setHighlightedStopId(finalStopId);
+          return;
+        }
+
+        tick(nextDelay);
+      }, delay);
+    };
+
+    tick(baseDelay);
+
+    return () => {
+      if (timeoutId) {
+        window.clearTimeout(timeoutId);
+      }
+    };
   }, [journeyActive, routeMeta, selectedTour, transportMode]);
 
   useEffect(() => {
@@ -348,6 +391,8 @@ export function AndeanExperienceSection({
     setJourneyActive(true);
     setJourneyCompleted(false);
     setVehicleProgress(0);
+    setHighlightedStopId(null);
+    setRevealedStopIds([]);
 
     const hotel = selectedHotel;
     const tour = selectedHotel?.tours.find((item) => item.id === tourId);
@@ -402,9 +447,6 @@ export function AndeanExperienceSection({
   const routeVehicleCoordinate = routeMeta?.geojson.geometry.coordinates[
     Math.min(vehicleProgress, Math.max(routeMeta.geojson.geometry.coordinates.length - 1, 0))
   ] as [number, number] | undefined;
-  const visibleStopCount = routeMeta
-    ? routeMeta.stopRouteIndexes.filter((index) => index <= vehicleProgress).length
-    : 0;
 
   return (
     <section className="experience-section">
@@ -482,8 +524,8 @@ export function AndeanExperienceSection({
               })}
 
               {selectedHotel?.tours.map((tour) => {
-                const anchorStop = tour.stops[0];
-                if (!anchorStop) {
+                const finalStop = tour.stops[tour.stops.length - 1];
+                if (!finalStop) {
                   return null;
                 }
 
@@ -492,8 +534,8 @@ export function AndeanExperienceSection({
                   <Marker
                     anchor="bottom"
                     key={tour.id}
-                    latitude={anchorStop.coordinates[1]}
-                    longitude={anchorStop.coordinates[0]}
+                    latitude={finalStop.coordinates[1]}
+                    longitude={finalStop.coordinates[0]}
                   >
                     <button
                       className={`experience-tour-marker ${isActive ? "is-active" : ""}`}
@@ -524,8 +566,16 @@ export function AndeanExperienceSection({
                   anchor="top"
                   closeButton={false}
                   closeOnClick={false}
-                  latitude={hoveredTour.stops[0]?.coordinates[1] ?? selectedHotel?.coordinates[1] ?? 0}
-                  longitude={hoveredTour.stops[0]?.coordinates[0] ?? selectedHotel?.coordinates[0] ?? 0}
+                  latitude={
+                    hoveredTour.stops[hoveredTour.stops.length - 1]?.coordinates[1] ??
+                    selectedHotel?.coordinates[1] ??
+                    0
+                  }
+                  longitude={
+                    hoveredTour.stops[hoveredTour.stops.length - 1]?.coordinates[0] ??
+                    selectedHotel?.coordinates[0] ??
+                    0
+                  }
                   offset={16}
                 >
                   <div className="experience-tooltip">
@@ -540,9 +590,9 @@ export function AndeanExperienceSection({
                   <Layer
                     id="tour-route-glow"
                     paint={{
-                      "line-color": transportMode === "vuelo" ? "#9fc7d5" : "#d4a164",
-                      "line-opacity": transportMode === "vuelo" ? 0.2 : 0.18,
-                      "line-width": transportMode === "vuelo" ? 6 : 7
+                      "line-color": transportMode === "vuelo" ? "#e0f4ff" : "#ffd89b",
+                      "line-opacity": transportMode === "vuelo" ? 0.4 : 0.34,
+                      "line-width": transportMode === "vuelo" ? 8 : 9
                     }}
                     type="line"
                   />
@@ -553,10 +603,10 @@ export function AndeanExperienceSection({
                       "line-join": "round"
                     }}
                     paint={{
-                      "line-color": transportMode === "vuelo" ? "#7aa7bb" : "#b97632",
-                      "line-opacity": transportMode === "vuelo" ? 0.82 : 0.9,
-                      "line-width": transportMode === "vuelo" ? 3 : 4,
-                      "line-dasharray": transportMode === "vuelo" ? [1, 1.8] : [0.2, 1.6]
+                      "line-color": transportMode === "vuelo" ? "#7dd3fc" : "#f59e0b",
+                      "line-opacity": transportMode === "vuelo" ? 0.94 : 0.96,
+                      "line-width": transportMode === "vuelo" ? 4.2 : 5,
+                      "line-dasharray": transportMode === "vuelo" ? [1.4, 1.4] : [0.2, 1.2]
                     }}
                     type="line"
                   />
@@ -595,7 +645,8 @@ export function AndeanExperienceSection({
               ) : null}
 
               {selectedTour?.stops.map((stop, index) => {
-                const isVisible = !journeyActive || journeyCompleted || index < visibleStopCount;
+                const isVisible =
+                  !journeyActive || journeyCompleted || revealedStopIds.includes(stop.id);
 
                 if (!isVisible) {
                   return null;
