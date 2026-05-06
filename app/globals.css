@@ -2680,6 +2680,12 @@ button {
   line-height: 1.55;
 }
 
+.experience-route-narrative {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
 .experience-stop-list {
   display: flex;
   flex-direction: column;
@@ -2724,6 +2730,15 @@ button {
 
 .experience-stop-card-copy strong {
   display: block;
+}
+
+.experience-stop-card-type {
+  display: block;
+  margin-top: 4px;
+  color: #8d6b47;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: capitalize;
 }
 
 .experience-stop-card-copy small {

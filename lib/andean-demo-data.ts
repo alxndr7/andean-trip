@@ -1,5 +1,6 @@
 export type DemoTransportMode = "auto" | "vuelo";
 export type DemoTourType = "full_day" | "half_day" | "night";
+export type TourPoiType = "town" | "viewpoint" | "station" | "landmark";
 
 export interface TourStopDemo {
   id: string;
@@ -8,6 +9,12 @@ export interface TourStopDemo {
   image: string;
   estimatedTime: string;
   coordinates: [number, number];
+}
+
+export interface TourPoiDemo extends TourStopDemo {
+  order: number;
+  shortLabel: string;
+  type: TourPoiType;
 }
 
 export interface TourDemo {
@@ -25,6 +32,8 @@ export interface TourDemo {
   includes: string[];
   steps: string[];
   stops: TourStopDemo[];
+  routePois?: TourPoiDemo[];
+  routeNarrative?: string;
 }
 
 export interface HotelDemo {
@@ -201,6 +210,106 @@ export const andeanHotels: HotelDemo[] = [
           "Train through the Sacred Valley.",
           "Guided circuit in Machu Picchu.",
           "Late return to Cusco."
+        ],
+        routeNarrative:
+          "Your journey begins in Cusco, crosses the Sacred Valley, follows the Urubamba River corridor and continues toward Aguas Calientes before reaching Machu Picchu.",
+        routePois: [
+          {
+            id: "mp-cusco-hotel",
+            order: 1,
+            name: "Palacio del Inka Departure",
+            shortLabel: "Hotel departure",
+            type: "landmark",
+            description: "An early start from Cusco where the day begins before sunrise and the Andes are still quiet.",
+            image:
+              "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1200&q=80",
+            estimatedTime: "05:20",
+            coordinates: [-71.9743, -13.5211]
+          },
+          {
+            id: "mp-poroy-station",
+            order: 2,
+            name: "Poroy Station",
+            shortLabel: "Rail departure",
+            type: "station",
+            description: "A calm boarding point on the outskirts of Cusco where the journey starts to shift from city to rail rhythm.",
+            image:
+              "https://images.unsplash.com/photo-1505761671935-60b3a7427bad?auto=format&fit=crop&w=1200&q=80",
+            estimatedTime: "06:00",
+            coordinates: [-72.0329, -13.4993]
+          },
+          {
+            id: "mp-sacred-valley-view",
+            order: 3,
+            name: "Sacred Valley Scenic Route",
+            shortLabel: "Scenic route",
+            type: "viewpoint",
+            description: "The road opens into wider Andean views with terraces, farmland and long mountain light across the valley.",
+            image:
+              "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80",
+            estimatedTime: "06:35",
+            coordinates: [-72.0838, -13.3568]
+          },
+          {
+            id: "mp-urubamba-valley",
+            order: 4,
+            name: "Urubamba Valley",
+            shortLabel: "River valley",
+            type: "viewpoint",
+            description: "A softer, greener stretch where the route tracks the fertile basin and the Urubamba River corridor.",
+            image:
+              "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1200&q=80",
+            estimatedTime: "07:10",
+            coordinates: [-72.1158, -13.3047]
+          },
+          {
+            id: "mp-ollantaytambo-town",
+            order: 5,
+            name: "Ollantaytambo Town",
+            shortLabel: "Ollantaytambo",
+            type: "town",
+            description: "A historic Inca town of stone lanes and fortress walls where travelers transition fully into the valley journey.",
+            image:
+              "https://images.unsplash.com/photo-1604537466573-5e94508fd243?auto=format&fit=crop&w=1200&q=80",
+            estimatedTime: "07:40",
+            coordinates: [-72.263, -13.2584]
+          },
+          {
+            id: "mp-train-viewpoint",
+            order: 6,
+            name: "Train Route Along the Urubamba",
+            shortLabel: "Train viewpoint",
+            type: "viewpoint",
+            description: "A cinematic stretch where the rail line hugs the river and the valley begins tightening into cloud forest terrain.",
+            image:
+              "https://images.unsplash.com/photo-1505761671935-60b3a7427bad?auto=format&fit=crop&w=1200&q=80",
+            estimatedTime: "08:30",
+            coordinates: [-72.3855, -13.1904]
+          },
+          {
+            id: "mp-aguas-calientes",
+            order: 7,
+            name: "Aguas Calientes",
+            shortLabel: "Gateway town",
+            type: "town",
+            description: "The final town on the route, wrapped by steep green walls and the anticipation of the final ascent.",
+            image:
+              "https://images.unsplash.com/photo-1587595431973-160d0d94add1?auto=format&fit=crop&w=1200&q=80",
+            estimatedTime: "09:15",
+            coordinates: [-72.545, -13.1547]
+          },
+          {
+            id: "mp-citadel-entry",
+            order: 8,
+            name: "Machu Picchu Entrance",
+            shortLabel: "Citadel arrival",
+            type: "landmark",
+            description: "The final approach to the sanctuary where terraces, granite walls and cloud forest drama come together.",
+            image:
+              "https://images.unsplash.com/photo-1526392060635-9d6019884377?auto=format&fit=crop&w=1200&q=80",
+            estimatedTime: "10:00",
+            coordinates: [-72.545, -13.1631]
+          }
         ],
         stops: [
           {

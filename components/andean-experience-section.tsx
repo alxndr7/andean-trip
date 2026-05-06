@@ -18,6 +18,7 @@ import {
   DemoTourType,
   DemoTransportMode,
   HotelDemo,
+  TourPoiDemo,
   TourDemo,
   TourStopDemo
 } from "@/lib/andean-demo-data";
@@ -27,7 +28,7 @@ interface AndeanExperienceSectionProps {
 }
 
 type RouteMeta = ReturnType<typeof buildRouteMeta>;
-type JourneySpeed = 0.5 | 1 | 2 | 4;
+type JourneySpeed = 1 | 2 | 4;
 
 function getDistance(a: [number, number], b: [number, number]) {
   const dx = a[0] - b[0];
@@ -122,6 +123,23 @@ function getHotelExperienceBounds(hotel: HotelDemo) {
   return bounds;
 }
 
+function isRoutePoi(stop: TourStopDemo): stop is TourPoiDemo {
+  return "shortLabel" in stop && "type" in stop && "order" in stop;
+}
+
+function getJourneySpeedMultiplier(speed: JourneySpeed) {
+  switch (speed) {
+    case 1:
+      return 0.25;
+    case 2:
+      return 0.5;
+    case 4:
+      return 1;
+    default:
+      return 0.25;
+  }
+}
+
 function interpolateCoordinate(
   from: [number, number],
   to: [number, number],
@@ -203,11 +221,11 @@ function buildQuadraticArc(
 
 function buildRouteMeta(
   hotel: HotelDemo,
-  tour: TourDemo,
+  journeyPoints: TourStopDemo[],
   mode: DemoTransportMode,
   routeCoordinates?: [number, number][]
 ) {
-  const points = [hotel.coordinates, ...tour.stops.map((stop) => stop.coordinates)];
+  const points = [hotel.coordinates, ...journeyPoints.map((stop) => stop.coordinates)];
 
   const coordinates =
     routeCoordinates && routeCoordinates.length > 1
@@ -235,7 +253,7 @@ function buildRouteMeta(
     },
     midpoint: coordinates[midpointIndex],
     heading,
-    stopRouteIndexes: tour.stops.map((stop) => {
+    stopRouteIndexes: journeyPoints.map((stop) => {
       let closestIndex = 0;
       let closestDistance = Number.POSITIVE_INFINITY;
 
@@ -295,6 +313,10 @@ export function AndeanExperienceSection({
     () => selectedHotel?.tours.find((tour) => tour.id === selectedTourId) ?? null,
     [selectedHotel, selectedTourId]
   );
+  const journeyPoints = useMemo<TourStopDemo[]>(
+    () => (selectedTour?.routePois?.length ? selectedTour.routePois : selectedTour?.stops ?? []),
+    [selectedTour]
+  );
   const detailTour = useMemo(
     () => selectedHotel?.tours.find((tour) => tour.id === detailTourId) ?? null,
     [detailTourId, selectedHotel]
@@ -304,21 +326,21 @@ export function AndeanExperienceSection({
     [hoveredTourId, selectedHotel]
   );
   const activePoi = useMemo(
-    () => selectedTour?.stops.find((stop) => stop.id === activePoiId) ?? null,
-    [activePoiId, selectedTour]
+    () => journeyPoints.find((stop) => stop.id === activePoiId) ?? null,
+    [activePoiId, journeyPoints]
   );
   const routeMeta: RouteMeta | null = useMemo(() => {
-    if (!selectedHotel || !selectedTour) {
+    if (!selectedHotel || !selectedTour || !journeyPoints.length) {
       return null;
     }
 
     return buildRouteMeta(
       selectedHotel,
-      selectedTour,
+      journeyPoints,
       transportMode,
       transportMode === "auto" ? roadRouteCoordinates ?? undefined : undefined
     );
-  }, [roadRouteCoordinates, selectedHotel, selectedTour, transportMode]);
+  }, [journeyPoints, roadRouteCoordinates, selectedHotel, selectedTour, transportMode]);
 
   useEffect(() => {
     if (selectedHotel) {
@@ -383,7 +405,7 @@ export function AndeanExperienceSection({
       return;
     }
 
-    const coords = [selectedHotel.coordinates, ...selectedTour.stops.map((stop) => stop.coordinates)]
+    const coords = [selectedHotel.coordinates, ...journeyPoints.map((stop) => stop.coordinates)]
       .map((coord) => coord.join(","))
       .join(";");
 
@@ -407,7 +429,7 @@ export function AndeanExperienceSection({
       });
 
     return () => controller.abort();
-  }, [mapboxToken, selectedHotel, selectedTour, transportMode]);
+  }, [journeyPoints, mapboxToken, selectedHotel, selectedTour, transportMode]);
 
   useEffect(() => {
     if (!routeMeta || !journeyActive) {
@@ -423,12 +445,12 @@ export function AndeanExperienceSection({
     if (coordinates.length < 2) {
       return;
     }
-    const finalStopId = selectedTour?.stops[selectedTour.stops.length - 1]?.id ?? null;
+    const finalStopId = journeyPoints[journeyPoints.length - 1]?.id ?? null;
     const stopIndexes = routeMeta.stopRouteIndexes;
-    const stopIds = selectedTour?.stops.map((stop) => stop.id) ?? [];
+    const stopIds = journeyPoints.map((stop) => stop.id);
     const routeZoom = Math.min(getRouteZoomFromExtent(coordinates) + 0.45, 13.1);
     const baseDuration = transportMode === "vuelo" ? 12000 : 13200;
-    const duration = baseDuration / journeySpeed;
+    const duration = baseDuration / getJourneySpeedMultiplier(journeySpeed);
     const revealThreshold = transportMode === "vuelo" ? 4 : 10;
     const currentProgressRatio =
       coordinates.length > 1 ? vehicleProgressRef.current / (coordinates.length - 1) : 0;
@@ -545,7 +567,7 @@ export function AndeanExperienceSection({
         journeyFrameRef.current = null;
       }
     };
-  }, [followCamera, journeyActive, journeySpeed, routeMeta, selectedTour, transportMode]);
+  }, [followCamera, journeyActive, journeyPoints, journeySpeed, routeMeta, selectedTour, transportMode]);
 
   useEffect(() => {
     return () => {
@@ -633,7 +655,7 @@ export function AndeanExperienceSection({
     if (hotel && tour && mapRef.current) {
       const bounds = new mapboxgl.LngLatBounds();
       bounds.extend(hotel.coordinates);
-      tour.stops.forEach((stop) => bounds.extend(stop.coordinates));
+      (tour.routePois?.length ? tour.routePois : tour.stops).forEach((stop) => bounds.extend(stop.coordinates));
       const maxZoom = Math.min(getBoundsZoom(bounds) + 0.25, 13);
       mapRef.current.fitBounds(bounds, {
         padding: { top: 108, right: 110, bottom: 110, left: 110 },
@@ -721,8 +743,8 @@ export function AndeanExperienceSection({
     };
   }, [routeMeta, vehicleProgress]);
   const activePoiIndex = useMemo(
-    () => (selectedTour && activePoiId ? selectedTour.stops.findIndex((stop) => stop.id === activePoiId) : -1),
-    [activePoiId, selectedTour]
+    () => (activePoiId ? journeyPoints.findIndex((stop) => stop.id === activePoiId) : -1),
+    [activePoiId, journeyPoints]
   );
   return (
     <section className="experience-section">
@@ -779,7 +801,9 @@ export function AndeanExperienceSection({
               })}
 
               {selectedHotel?.tours.map((tour) => {
-                const finalStop = tour.stops[tour.stops.length - 1];
+                const finalStop = (tour.routePois?.length ? tour.routePois : tour.stops)[
+                  (tour.routePois?.length ? tour.routePois : tour.stops).length - 1
+                ];
                 if (!finalStop) {
                   return null;
                 }
@@ -822,12 +846,16 @@ export function AndeanExperienceSection({
                   closeButton={false}
                   closeOnClick={false}
                   latitude={
-                    hoveredTour.stops[hoveredTour.stops.length - 1]?.coordinates[1] ??
+                    (hoveredTour.routePois?.length
+                      ? hoveredTour.routePois[hoveredTour.routePois.length - 1]?.coordinates[1]
+                      : hoveredTour.stops[hoveredTour.stops.length - 1]?.coordinates[1]) ??
                     selectedHotel?.coordinates[1] ??
                     0
                   }
                   longitude={
-                    hoveredTour.stops[hoveredTour.stops.length - 1]?.coordinates[0] ??
+                    (hoveredTour.routePois?.length
+                      ? hoveredTour.routePois[hoveredTour.routePois.length - 1]?.coordinates[0]
+                      : hoveredTour.stops[hoveredTour.stops.length - 1]?.coordinates[0]) ??
                     selectedHotel?.coordinates[0] ??
                     0
                   }
@@ -1103,7 +1131,7 @@ export function AndeanExperienceSection({
                   </span>
                   <div className="experience-journey-meta">
                     <span>{selectedTour.durationHours}h</span>
-                    <span>{selectedTour.stops.length} stops</span>
+                    <span>{journeyPoints.length} stops</span>
                     <span>{journeySpeed}x</span>
                   </div>
                 </div>
@@ -1157,7 +1185,7 @@ export function AndeanExperienceSection({
                   Follow camera
                 </button>
                 <div className="experience-speed-toggle" role="group" aria-label="Journey speed">
-                  {[0.5, 1, 2, 4].map((speed) => (
+                  {[1, 2, 4].map((speed) => (
                     <button
                       className={journeySpeed === speed ? "is-active" : ""}
                       key={speed}
@@ -1241,6 +1269,14 @@ export function AndeanExperienceSection({
                 </section>
 
                 <section className="experience-tour-drawer-section">
+                  <span className="experience-section-label">Journey story</span>
+                  <p className="experience-route-narrative">
+                    {detailTour.routeNarrative ??
+                      "Your route unfolds through a sequence of places that build anticipation before the final arrival."}
+                  </p>
+                </section>
+
+                <section className="experience-tour-drawer-section">
                   <span className="experience-section-label">What you will do</span>
                   <div className="experience-steps-list">
                     {detailTour.steps.map((step) => (
@@ -1253,9 +1289,9 @@ export function AndeanExperienceSection({
                 </section>
 
                 <section className="experience-tour-drawer-section">
-                  <span className="experience-section-label">Stops visited</span>
+                  <span className="experience-section-label">Places you'll pass through</span>
                   <div className="experience-stop-list">
-                    {detailTour.stops.map((stop, index) => (
+                    {(detailTour.routePois?.length ? detailTour.routePois : detailTour.stops).map((stop, index) => (
                       <button
                         className={`experience-stop-card ${
                           highlightedStopId === stop.id ? "is-active" : ""
@@ -1279,6 +1315,11 @@ export function AndeanExperienceSection({
                         />
                         <div className="experience-stop-card-copy">
                           <strong>{stop.name}</strong>
+                          {isRoutePoi(stop) ? (
+                            <span className="experience-stop-card-type">
+                              {stop.type} · {stop.shortLabel}
+                            </span>
+                          ) : null}
                           <small>{stop.estimatedTime}</small>
                           <p>{stop.description}</p>
                         </div>
