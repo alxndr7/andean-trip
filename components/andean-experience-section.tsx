@@ -35,6 +35,49 @@ function getDistance(a: [number, number], b: [number, number]) {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
+function getBearing(from: [number, number], to: [number, number]) {
+  const lng1 = (from[0] * Math.PI) / 180;
+  const lat1 = (from[1] * Math.PI) / 180;
+  const lng2 = (to[0] * Math.PI) / 180;
+  const lat2 = (to[1] * Math.PI) / 180;
+  const y = Math.sin(lng2 - lng1) * Math.cos(lat2);
+  const x =
+    Math.cos(lat1) * Math.sin(lat2) -
+    Math.sin(lat1) * Math.cos(lat2) * Math.cos(lng2 - lng1);
+
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function smoothAngle(current: number, next: number, factor = 0.2) {
+  const delta = ((((next - current) % 360) + 540) % 360) - 180;
+  return (current + delta * factor + 360) % 360;
+}
+
+function getRouteZoomFromExtent(coordinates: [number, number][]) {
+  if (coordinates.length < 2) {
+    return 12;
+  }
+
+  let minLng = coordinates[0][0];
+  let maxLng = coordinates[0][0];
+  let minLat = coordinates[0][1];
+  let maxLat = coordinates[0][1];
+
+  coordinates.forEach(([lng, lat]) => {
+    minLng = Math.min(minLng, lng);
+    maxLng = Math.max(maxLng, lng);
+    minLat = Math.min(minLat, lat);
+    maxLat = Math.max(maxLat, lat);
+  });
+
+  const extent = Math.max(maxLng - minLng, maxLat - minLat);
+  if (extent < 0.02) return 13;
+  if (extent < 0.08) return 12.4;
+  if (extent < 0.25) return 11.8;
+  if (extent < 0.7) return 11.1;
+  return 10.4;
+}
+
 function interpolateCoordinate(
   from: [number, number],
   to: [number, number],
@@ -176,9 +219,14 @@ export function AndeanExperienceSection({
   const journeyFrameRef = useRef<number | null>(null);
   const journeyStartTimeRef = useRef<number | null>(null);
   const poiClearTimeoutRef = useRef<number | null>(null);
+  const lastBearingRef = useRef(-18);
+  const lastCameraUpdateRef = useRef(0);
+  const vehicleProgressRef = useRef(0);
+  const revealedStopIdsRef = useRef<string[]>([]);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [transportMode, setTransportMode] = useState<DemoTransportMode>("auto");
   const [journeySpeed, setJourneySpeed] = useState<JourneySpeed>(2);
+  const [followCamera, setFollowCamera] = useState(true);
   const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
   const [selectedTourId, setSelectedTourId] = useState<string | null>(null);
   const [detailTourId, setDetailTourId] = useState<string | null>(null);
@@ -187,6 +235,7 @@ export function AndeanExperienceSection({
   const [activePoiId, setActivePoiId] = useState<string | null>(null);
   const [selectedHotelImage, setSelectedHotelImage] = useState<string | null>(null);
   const [vehicleProgress, setVehicleProgress] = useState(0);
+  const [vehicleBearing, setVehicleBearing] = useState(-18);
   const [journeyActive, setJourneyActive] = useState(false);
   const [journeyCompleted, setJourneyCompleted] = useState(false);
   const [roadRouteCoordinates, setRoadRouteCoordinates] = useState<[number, number][] | null>(null);
@@ -232,6 +281,14 @@ export function AndeanExperienceSection({
   }, [selectedHotel]);
 
   useEffect(() => {
+    vehicleProgressRef.current = vehicleProgress;
+  }, [vehicleProgress]);
+
+  useEffect(() => {
+    revealedStopIdsRef.current = revealedStopIds;
+  }, [revealedStopIds]);
+
+  useEffect(() => {
     if (!mapLoaded || !mapRef.current) {
       return;
     }
@@ -263,6 +320,7 @@ export function AndeanExperienceSection({
     if (!selectedTour) {
       setHighlightedStopId(null);
       setVehicleProgress(0);
+      setVehicleBearing(-18);
       setRevealedStopIds([]);
       setActivePoiId(null);
       return;
@@ -320,17 +378,18 @@ export function AndeanExperienceSection({
     const finalStopId = selectedTour?.stops[selectedTour.stops.length - 1]?.id ?? null;
     const stopIndexes = routeMeta.stopRouteIndexes;
     const stopIds = selectedTour?.stops.map((stop) => stop.id) ?? [];
-    const baseDuration = transportMode === "vuelo" ? 9600 : 10800;
+    const routeZoom = getRouteZoomFromExtent(coordinates);
+    const baseDuration = transportMode === "vuelo" ? 12000 : 13200;
     const duration = baseDuration / journeySpeed;
     const revealThreshold = transportMode === "vuelo" ? 4 : 10;
     const currentProgressRatio =
-      coordinates.length > 1 ? vehicleProgress / (coordinates.length - 1) : 0;
-    let revealedCursor = stopIds.findIndex((stopId) => !revealedStopIds.includes(stopId));
+      coordinates.length > 1 ? vehicleProgressRef.current / (coordinates.length - 1) : 0;
+    let revealedCursor = stopIds.findIndex((stopId) => !revealedStopIdsRef.current.includes(stopId));
     if (revealedCursor === -1) {
       revealedCursor = stopIds.length;
     }
     const revealedLocal = new Set<string>();
-    revealedStopIds.forEach((stopId) => revealedLocal.add(stopId));
+    revealedStopIdsRef.current.forEach((stopId) => revealedLocal.add(stopId));
 
     const showPoiMoment = (stopId: string) => {
       setActivePoiId(stopId);
@@ -339,7 +398,7 @@ export function AndeanExperienceSection({
       }
       poiClearTimeoutRef.current = window.setTimeout(() => {
         setActivePoiId((current) => (current === stopId ? null : current));
-      }, 2400);
+      }, 3400);
     };
 
     const animate = (timestamp: number) => {
@@ -350,6 +409,31 @@ export function AndeanExperienceSection({
       const elapsed = timestamp - journeyStartTimeRef.current;
       const nextProgress = Math.min((elapsed / duration) * (coordinates.length - 1), coordinates.length - 1);
       setVehicleProgress(nextProgress);
+      const currentIndex = Math.min(Math.floor(nextProgress), coordinates.length - 1);
+      const nextIndex = Math.min(currentIndex + 1, coordinates.length - 1);
+      const currentCoordinate = coordinates[currentIndex] as [number, number];
+      const nextCoordinate = coordinates[nextIndex] as [number, number];
+      const rawBearing = getBearing(currentCoordinate, nextCoordinate);
+      const smoothedBearing = smoothAngle(lastBearingRef.current, rawBearing, 0.24);
+      lastBearingRef.current = smoothedBearing;
+      setVehicleBearing(smoothedBearing);
+
+      if (followCamera && mapRef.current && timestamp - lastCameraUpdateRef.current > 260) {
+        const aheadProgress = Math.min(
+          nextProgress + (transportMode === "vuelo" ? 3.4 : 5.2),
+          coordinates.length - 1
+        );
+        const aheadCoordinate = buildProgressCoordinates(coordinates, aheadProgress).at(-1) ?? nextCoordinate;
+        mapRef.current.easeTo({
+          center: aheadCoordinate,
+          duration: 340,
+          zoom: routeZoom,
+          pitch: transportMode === "vuelo" ? 66 : 64,
+          bearing: transportMode === "vuelo" ? smoothedBearing - 18 : smoothedBearing - 12,
+          essential: true
+        });
+        lastCameraUpdateRef.current = timestamp;
+      }
 
       while (
         revealedCursor < stopIndexes.length &&
@@ -376,6 +460,17 @@ export function AndeanExperienceSection({
         setJourneyCompleted(true);
         journeyStartTimeRef.current = null;
         journeyFrameRef.current = null;
+        if (followCamera && mapRef.current) {
+          const finalCoordinate = coordinates[coordinates.length - 1] as [number, number];
+          mapRef.current.easeTo({
+            center: finalCoordinate,
+            duration: 920,
+            zoom: Math.min(routeZoom + 0.35, 12.8),
+            pitch: 58,
+            bearing: smoothedBearing - 8,
+            essential: true
+          });
+        }
         return;
       }
 
@@ -390,7 +485,7 @@ export function AndeanExperienceSection({
         journeyFrameRef.current = null;
       }
     };
-  }, [journeyActive, journeySpeed, routeMeta, selectedTour, transportMode]);
+  }, [followCamera, journeyActive, journeySpeed, routeMeta, selectedTour, transportMode]);
 
   useEffect(() => {
     return () => {
@@ -447,8 +542,12 @@ export function AndeanExperienceSection({
     setJourneyActive(false);
     setJourneyCompleted(false);
     setVehicleProgress(0);
+    setVehicleBearing(-18);
     setRevealedStopIds([]);
     setActivePoiId(null);
+    vehicleProgressRef.current = 0;
+    revealedStopIdsRef.current = [];
+    lastBearingRef.current = -18;
   };
 
   const handleTourSelect = (tourId: string) => {
@@ -461,6 +560,10 @@ export function AndeanExperienceSection({
     setRevealedStopIds([]);
     setActivePoiId(null);
     journeyStartTimeRef.current = null;
+    setVehicleBearing(-18);
+    vehicleProgressRef.current = 0;
+    revealedStopIdsRef.current = [];
+    lastBearingRef.current = -18;
 
     const hotel = selectedHotel;
     const tour = selectedHotel?.tours.find((item) => item.id === tourId);
@@ -490,6 +593,10 @@ export function AndeanExperienceSection({
       setActivePoiId(null);
       setJourneyCompleted(false);
       journeyStartTimeRef.current = null;
+      setVehicleBearing(-18);
+      vehicleProgressRef.current = 0;
+      revealedStopIdsRef.current = [];
+      lastBearingRef.current = -18;
     }
 
     setDetailTourId(selectedTour.id);
@@ -549,6 +656,10 @@ export function AndeanExperienceSection({
       }
     };
   }, [routeMeta, vehicleProgress]);
+  const activePoiIndex = useMemo(
+    () => (selectedTour && activePoiId ? selectedTour.stops.findIndex((stop) => stop.id === activePoiId) : -1),
+    [activePoiId, selectedTour]
+  );
 
   return (
     <section className="experience-section">
@@ -585,7 +696,7 @@ export function AndeanExperienceSection({
                 pitch: 58,
                 bearing: -16
               }}
-              mapStyle="mapbox://styles/mapbox/outdoors-v12"
+              mapStyle="mapbox://styles/mapbox/satellite-streets-v12"
               mapboxAccessToken={mapboxToken}
               onLoad={handleMapLoad}
               ref={mapRef}
@@ -757,7 +868,7 @@ export function AndeanExperienceSection({
                       transportMode === "vuelo" ? "is-flight" : "is-road"
                     }`}
                     style={{
-                      transform: `rotate(${routeMeta.heading + (transportMode === "vuelo" ? 90 : 0)}deg)`
+                      transform: `rotate(${vehicleBearing - 90}deg)`
                     }}
                   >
                     {transportMode === "vuelo" ? "✈" : "🚗"}
@@ -788,22 +899,33 @@ export function AndeanExperienceSection({
                 }
 
                 return (
-                <Marker
-                  anchor="center"
-                  key={stop.id}
-                  latitude={stop.coordinates[1]}
-                  longitude={stop.coordinates[0]}
-                >
-                  <button
-                    className={`experience-stop-marker ${
-                      highlightedStopId === stop.id ? "is-active" : ""
-                    }`}
-                    onClick={() => handleStopSelect(stop)}
-                    type="button"
+                  <Marker
+                    anchor="center"
+                    key={stop.id}
+                    latitude={stop.coordinates[1]}
+                    longitude={stop.coordinates[0]}
                   >
-                    {index + 1}
-                  </button>
-                </Marker>
+                    <button
+                      className={`experience-stop-marker ${
+                        highlightedStopId === stop.id ? "is-active" : ""
+                      } ${activePoiId === stop.id ? "is-spotlight" : ""}`}
+                      onClick={() => handleStopSelect(stop)}
+                      type="button"
+                    >
+                      <span className="experience-stop-marker-order">{index + 1}</span>
+                      <span className="experience-stop-marker-thumb">
+                        <MediaImage
+                          alt={stop.name}
+                          className="experience-stop-marker-thumb-image"
+                          fallbackIcon="Stop"
+                          fallbackLabel={stop.name}
+                          height={28}
+                          src={stop.image}
+                          width={28}
+                        />
+                      </span>
+                    </button>
+                  </Marker>
                 );
               })}
 
@@ -828,8 +950,9 @@ export function AndeanExperienceSection({
                       width={88}
                     />
                     <div className="experience-poi-spotlight-copy">
-                      <span className="experience-kicker">Route moment</span>
+                      <span className="experience-kicker">POI {activePoiIndex + 1}</span>
                       <strong>{activePoi.name}</strong>
+                      <p>{activePoi.description}</p>
                       <small>{activePoi.estimatedTime}</small>
                     </div>
                   </div>
@@ -896,23 +1019,57 @@ export function AndeanExperienceSection({
             </div>
           ) : null}
 
-          {selectedTour ? (
+          {selectedTour && journeyCompleted ? (
+            <div className="experience-arrival-card">
+              <MediaImage
+                alt={selectedTour.name}
+                className="experience-arrival-card-image"
+                fallbackIcon="Tour"
+                fallbackLabel={selectedTour.name}
+                height={88}
+                src={selectedTour.heroImage}
+                width={112}
+              />
+              <div className="experience-arrival-card-copy">
+                <span className="experience-kicker">You've arrived</span>
+                <strong>{selectedTour.name}</strong>
+                <p>{selectedTour.emotionalDescription}</p>
+              </div>
+              <div className="experience-arrival-card-actions">
+                <button
+                  className="experience-secondary-button"
+                  onClick={() => playJourneyPreview(true)}
+                  type="button"
+                >
+                  Replay
+                </button>
+                <button
+                  className="experience-primary-button"
+                  onClick={() => openTourDetail(selectedTour.id)}
+                  type="button"
+                >
+                  View details
+                </button>
+              </div>
+            </div>
+          ) : selectedTour ? (
             <div className="experience-journey-overlay">
-              <div>
-                <span className="experience-kicker">
-                  {journeyActive
-                    ? "Journey in progress"
-                    : journeyCompleted
-                      ? "Arrival reached"
-                      : "Journey ready"}
-                </span>
+              <div className="experience-journey-copy">
+                <div className="experience-journey-copy-head">
+                  <span className="experience-kicker">
+                    {journeyActive ? "Journey in progress" : "Journey ready"}
+                  </span>
+                  <div className="experience-journey-meta">
+                    <span>{selectedTour.durationHours}h</span>
+                    <span>{selectedTour.stops.length} stops</span>
+                    <span>{journeySpeed}x</span>
+                  </div>
+                </div>
                 <strong>{selectedTour.name}</strong>
                 <p>
                   {journeyActive
-                    ? "A compressed route preview is unfolding. Story points appear as the journey passes them."
-                    : journeyCompleted
-                      ? "The preview reached the final stop. All route moments stay visible so you can explore them."
-                      : "Open the tour, then play a short cinematic route preview instead of a full GPS simulation."}
+                    ? "Following the route in 3D while story moments reveal themselves along the way."
+                    : "Preview the transfer, key moments and final arrival before opening the full experience."}
                 </p>
               </div>
               <div className="experience-journey-actions">
@@ -947,9 +1104,16 @@ export function AndeanExperienceSection({
                     onClick={() => openTourDetail(selectedTour.id)}
                     type="button"
                   >
-                    Show details
+                    Tour details
                   </button>
                 ) : null}
+                <button
+                  className={`experience-follow-toggle ${followCamera ? "is-active" : ""}`}
+                  onClick={() => setFollowCamera((current) => !current)}
+                  type="button"
+                >
+                  Follow camera
+                </button>
                 <div className="experience-speed-toggle" role="group" aria-label="Journey speed">
                   {[1, 2, 4].map((speed) => (
                     <button
