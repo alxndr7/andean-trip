@@ -270,7 +270,6 @@ export function AndeanExperienceSection({
   const vehicleProgressRef = useRef(0);
   const revealedStopIdsRef = useRef<string[]>([]);
   const [mapLoaded, setMapLoaded] = useState(false);
-  const [transportMode, setTransportMode] = useState<DemoTransportMode>("auto");
   const [journeySpeed, setJourneySpeed] = useState<JourneySpeed>(1);
   const [followCamera, setFollowCamera] = useState(true);
   const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
@@ -286,6 +285,7 @@ export function AndeanExperienceSection({
   const [journeyCompleted, setJourneyCompleted] = useState(false);
   const [roadRouteCoordinates, setRoadRouteCoordinates] = useState<[number, number][] | null>(null);
   const [revealedStopIds, setRevealedStopIds] = useState<string[]>([]);
+  const transportMode = "auto" as DemoTransportMode;
 
   const selectedHotel = useMemo(
     () => andeanHotels.find((hotel) => hotel.id === selectedHotelId) ?? null,
@@ -698,8 +698,6 @@ export function AndeanExperienceSection({
     });
 
   };
-
-  const topOverlayHotelName = selectedHotel ? `${selectedHotel.city} · ${selectedHotel.name}` : "Select a hotel";
   const routeVehicleCoordinate = routeMeta
     ? buildProgressCoordinates(routeMeta.geojson.geometry.coordinates, vehicleProgress).at(-1)
     : undefined;
@@ -726,32 +724,10 @@ export function AndeanExperienceSection({
     () => (selectedTour && activePoiId ? selectedTour.stops.findIndex((stop) => stop.id === activePoiId) : -1),
     [activePoiId, selectedTour]
   );
-
   return (
     <section className="experience-section">
       <div className="experience-shell">
         <div className="experience-map-stage">
-          <div className="experience-topbar">
-            <div className="experience-brand">Andean Planner</div>
-            <div className="experience-topbar-title">{topOverlayHotelName}</div>
-            <div className="experience-transport-switch">
-              <button
-                className={transportMode === "auto" ? "is-active" : ""}
-                onClick={() => setTransportMode("auto")}
-                type="button"
-              >
-                Auto
-              </button>
-              <button
-                className={transportMode === "vuelo" ? "is-active" : ""}
-                onClick={() => setTransportMode("vuelo")}
-                type="button"
-              >
-                Vuelo
-              </button>
-            </div>
-          </div>
-
           {mapboxToken ? (
             <Map
               antialias
