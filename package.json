@@ -9,9 +9,11 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "mapbox-gl": "^3.23.1",
     "next": "15.3.1",
     "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react-dom": "19.1.0",
+    "react-map-gl": "^8.1.1"
   },
   "devDependencies": {
     "@types/google.maps": "3.58.1",

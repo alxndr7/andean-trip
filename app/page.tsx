@@ -1,5 +1,5 @@
-import { TravelPlanner } from "@/components/travel-planner";
+import { AndeanExperienceSection } from "@/components/andean-experience-section";
 
 export default function Home() {
-  return <TravelPlanner />;
+  return <AndeanExperienceSection mapboxToken={process.env.VITE_MAPBOX_TOKEN ?? ""} />;
 }

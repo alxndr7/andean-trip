@@ -1774,6 +1774,803 @@ button {
   }
 }
 
+.experience-section {
+  padding: 20px;
+}
+
+.experience-shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 18px;
+  height: min(82vh, 800px);
+  min-height: 720px;
+  border-radius: 28px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at top left, rgba(201, 163, 112, 0.14), transparent 28%),
+    linear-gradient(180deg, rgba(255, 250, 244, 0.88), rgba(248, 241, 232, 0.82));
+  border: 1px solid rgba(124, 93, 63, 0.08);
+}
+
+.experience-map-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  min-width: 0;
+}
+
+.experience-map-stage .mapboxgl-map {
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.experience-topbar {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  right: 18px;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: rgba(255, 250, 244, 0.46);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 14px 28px rgba(82, 57, 30, 0.08);
+}
+
+.experience-brand {
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.experience-topbar-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.experience-transport-switch {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  background: rgba(160, 109, 45, 0.08);
+}
+
+.experience-transport-switch button {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.experience-transport-switch button.is-active {
+  background: rgba(255, 251, 246, 0.98);
+  color: var(--destination-accent);
+  box-shadow: 0 8px 16px rgba(96, 67, 34, 0.08);
+}
+
+.experience-side-panel {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 24px 24px 20px;
+  background: rgba(255, 250, 244, 0.7);
+  backdrop-filter: blur(18px);
+  border-left: 1px solid rgba(124, 93, 63, 0.06);
+}
+
+.experience-side-panel.is-detail {
+  overflow-y: auto;
+}
+
+.experience-empty-state,
+.experience-side-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.experience-empty-state h3,
+.experience-side-header h3 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.08;
+}
+
+.experience-empty-state p,
+.experience-side-header p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.experience-side-header-image {
+  width: 100%;
+  height: 146px;
+  border-radius: 22px;
+  object-fit: cover;
+  display: block;
+}
+
+.experience-tour-list {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.experience-side-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.experience-back-button {
+  align-self: flex-start;
+}
+
+.experience-side-detail-hero {
+  width: 100%;
+  height: 220px;
+  display: block;
+  border-radius: 22px;
+  object-fit: cover;
+}
+
+.experience-tour-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px;
+  border-radius: 22px;
+  background: rgba(255, 252, 247, 0.72);
+  border: 1px solid rgba(124, 93, 63, 0.06);
+}
+
+.experience-tour-card.is-selected {
+  border-color: rgba(160, 109, 45, 0.18);
+  box-shadow: 0 14px 28px rgba(159, 99, 35, 0.12);
+}
+
+.experience-tour-card-media-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.experience-tour-card-image {
+  width: 112px;
+  height: 112px;
+  display: block;
+  border-radius: 18px;
+  object-fit: cover;
+}
+
+.experience-tour-card-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.experience-tour-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.experience-tour-card-head h4 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.18;
+}
+
+.experience-tour-card-head span {
+  color: var(--destination-accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.experience-tour-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.experience-tour-card-tags span,
+.experience-tour-drawer-meta span,
+.experience-includes-row span {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(160, 109, 45, 0.1);
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.experience-tour-card p {
+  margin: 10px 0 10px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.58;
+}
+
+.experience-tour-card-actions,
+.experience-tour-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.experience-tour-card-actions .experience-secondary-button {
+  padding-inline: 16px;
+}
+
+.experience-primary-button,
+.experience-secondary-button,
+.experience-link-button,
+.experience-hotel-marker,
+.experience-tour-marker,
+.experience-stop-card,
+.experience-stop-marker,
+.experience-hotel-thumb,
+.experience-tour-card-media-button {
+  appearance: none;
+  border: 0;
+}
+
+.experience-primary-button,
+.experience-secondary-button,
+.experience-link-button {
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.experience-primary-button {
+  background: linear-gradient(180deg, #ba8147, #9e6325);
+  color: #fff;
+  box-shadow: 0 12px 22px rgba(159, 99, 35, 0.16);
+}
+
+.experience-primary-button.is-added {
+  background: rgba(22, 163, 74, 0.14);
+  color: var(--success);
+  box-shadow: none;
+}
+
+.experience-secondary-button,
+.experience-link-button {
+  background: rgba(255, 252, 247, 0.8);
+  color: var(--text);
+  border: 1px solid rgba(124, 93, 63, 0.08);
+}
+
+.experience-map-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  text-align: center;
+  background:
+    radial-gradient(circle at top left, rgba(201, 163, 112, 0.18), transparent 28%),
+    linear-gradient(180deg, rgba(255, 250, 244, 0.92), rgba(245, 238, 228, 0.94));
+}
+
+.experience-map-fallback h3 {
+  margin: 0 0 10px;
+  font-size: 1.4rem;
+}
+
+.experience-map-fallback p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.experience-hotel-marker,
+.experience-tour-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.experience-hotel-marker-image,
+.experience-tour-marker-image {
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 251, 246, 0.94);
+}
+
+.experience-hotel-marker-image {
+  width: 64px;
+  height: 64px;
+  border: 3px solid rgba(255, 251, 246, 0.98);
+  box-shadow: 0 14px 28px rgba(70, 50, 28, 0.18);
+}
+
+.experience-hotel-marker.is-selected .experience-hotel-marker-image {
+  width: 74px;
+  height: 74px;
+  box-shadow: 0 0 0 12px rgba(160, 109, 45, 0.16), 0 22px 38px rgba(159, 99, 35, 0.24);
+  animation: markerPulse 1800ms ease-in-out infinite;
+}
+
+.experience-hotel-marker-image-media,
+.experience-tour-marker-image-media {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.experience-hotel-marker-label,
+.experience-tour-marker-label,
+.experience-route-chip {
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(255, 251, 246, 0.92);
+  border: 1px solid rgba(124, 93, 63, 0.08);
+  box-shadow: 0 10px 18px rgba(70, 50, 28, 0.12);
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.experience-tour-marker-image {
+  width: 44px;
+  height: 44px;
+  border: 2px solid rgba(255, 251, 246, 0.98);
+  box-shadow: 0 10px 18px rgba(70, 50, 28, 0.16);
+}
+
+.experience-tour-marker.is-active .experience-tour-marker-image {
+  box-shadow: 0 0 0 8px rgba(160, 109, 45, 0.16), 0 12px 22px rgba(159, 99, 35, 0.18);
+}
+
+.experience-tour-marker-label {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.experience-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.experience-tooltip strong {
+  font-size: 0.82rem;
+}
+
+.experience-tooltip span {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.experience-route-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(255, 251, 246, 0.92);
+  box-shadow: 0 12px 22px rgba(70, 50, 28, 0.12);
+  font-size: 1rem;
+  transition: transform 320ms ease;
+}
+
+.experience-route-icon.is-flight {
+  color: #6f9eb5;
+}
+
+.experience-route-icon.is-road {
+  color: #b97632;
+}
+
+.experience-stop-marker {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(255, 251, 246, 0.96);
+  color: var(--text);
+  font-weight: 800;
+  box-shadow: 0 10px 18px rgba(70, 50, 28, 0.14);
+  cursor: pointer;
+}
+
+.experience-stop-marker.is-active {
+  background: linear-gradient(180deg, #c79863, #a56b2e);
+  color: #fff;
+}
+
+.experience-hotel-overlay,
+.experience-map-hero-preview {
+  position: absolute;
+  z-index: 4;
+  background: rgba(255, 250, 244, 0.48);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 14px 28px rgba(82, 57, 30, 0.08);
+}
+
+.experience-hotel-overlay {
+  left: 18px;
+  bottom: 18px;
+  width: min(540px, calc(100% - 150px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 22px;
+}
+
+.experience-hotel-overlay-copy h3 {
+  margin: 6px 0;
+  font-size: 1.1rem;
+}
+
+.experience-hotel-overlay-copy p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.experience-kicker,
+.experience-section-label {
+  display: inline-flex;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.experience-hotel-overlay-thumbs {
+  display: flex;
+  gap: 8px;
+}
+
+.experience-hotel-thumb {
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+.experience-hotel-thumb.is-active {
+  border-color: rgba(160, 109, 45, 0.24);
+}
+
+.experience-hotel-thumb-image {
+  width: 82px;
+  height: 82px;
+  display: block;
+  object-fit: cover;
+}
+
+.experience-map-hero-preview {
+  top: 92px;
+  right: 18px;
+  width: 244px;
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+.experience-map-hero-preview-image {
+  width: 100%;
+  height: 164px;
+  object-fit: cover;
+  display: block;
+}
+
+.experience-journey-overlay {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 4;
+  width: min(420px, calc(100% - 36px));
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: rgba(255, 250, 244, 0.5);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 14px 28px rgba(82, 57, 30, 0.08);
+}
+
+.experience-journey-overlay strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 1rem;
+}
+
+.experience-journey-overlay p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.experience-journey-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: none;
+}
+
+.experience-tour-drawer-content {
+  padding: 0 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.experience-tour-drawer-actions {
+  justify-content: flex-start;
+}
+
+.experience-tour-drawer-actions .experience-primary-button,
+.experience-tour-drawer-actions .experience-secondary-button {
+  padding-inline: 18px;
+}
+
+.experience-tour-drawer-header {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.experience-tour-drawer-header h2 {
+  margin: 6px 0 0;
+  font-size: 1.7rem;
+  line-height: 1.04;
+}
+
+.experience-tour-drawer-header p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.experience-tour-drawer-meta,
+.experience-includes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.experience-tour-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.experience-gallery-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+}
+
+.experience-gallery-frame {
+  flex: 0 0 140px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.experience-gallery-image {
+  width: 100%;
+  height: 100px;
+  object-fit: cover;
+  display: block;
+}
+
+.experience-video-placeholder {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: rgba(160, 109, 45, 0.08);
+}
+
+.experience-video-play {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(255, 251, 246, 0.9);
+  font-size: 1rem;
+}
+
+.experience-video-placeholder p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.experience-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.experience-step-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.experience-step-row span {
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--destination-accent);
+  box-shadow: 0 0 0 4px rgba(160, 109, 45, 0.12);
+}
+
+.experience-step-row p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.experience-stop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.experience-stop-card {
+  display: grid;
+  grid-template-columns: 28px 104px minmax(0, 1fr);
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 20px;
+  background: rgba(255, 252, 247, 0.7);
+  text-align: left;
+}
+
+.experience-stop-card.is-active {
+  border: 1px solid rgba(160, 109, 45, 0.18);
+  box-shadow: 0 14px 24px rgba(159, 99, 35, 0.1);
+}
+
+.experience-stop-card-order {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #c79863, #a56b2e);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.experience-stop-card-image {
+  width: 104px;
+  height: 86px;
+  border-radius: 14px;
+  display: block;
+  object-fit: cover;
+}
+
+.experience-stop-card-copy strong {
+  display: block;
+}
+
+.experience-stop-card-copy small {
+  display: block;
+  margin-top: 4px;
+  color: var(--destination-accent);
+  font-weight: 700;
+}
+
+.experience-stop-card-copy p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+@media (max-width: 1100px) {
+  .experience-shell {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+
+  .experience-map-stage {
+    min-height: 720px;
+  }
+
+  .experience-side-panel {
+    height: auto;
+    border-left: 0;
+    border-top: 1px solid rgba(124, 93, 63, 0.06);
+  }
+}
+
+@media (max-width: 768px) {
+  .experience-section {
+    padding: 12px;
+  }
+
+  .experience-map-stage {
+    min-height: 640px;
+  }
+
+  .experience-topbar {
+    grid-template-columns: 1fr;
+  }
+
+  .experience-topbar-title {
+    white-space: normal;
+  }
+
+  .experience-hotel-overlay {
+    width: calc(100% - 36px);
+    grid-template-columns: 1fr;
+  }
+
+  .experience-map-hero-preview {
+    display: none;
+  }
+
+  .experience-journey-overlay {
+    left: 18px;
+    right: 18px;
+    width: auto;
+    flex-direction: column;
+  }
+
+  .experience-tour-drawer {
+    width: 100%;
+  }
+
+  .experience-stop-card {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .experience-stop-card-image {
+    grid-column: 2;
+    width: 100%;
+  }
+
+  .experience-stop-card-copy {
+    grid-column: 2;
+  }
+}
+
 .route-summary-list {
   display: flex;
   flex-direction: row;
