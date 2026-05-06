@@ -44,6 +44,12 @@ interface HtmlMarkerHandle {
   setMap: (map: google.maps.Map | null) => void;
 }
 
+interface FlightArc {
+  path: RoutePoint[];
+  midpoint: RoutePoint;
+  heading: number;
+}
+
 const loaderPromiseCache = new Map<string, Promise<void>>();
 
 function loadGoogleMaps(apiKey: string) {
@@ -257,6 +263,48 @@ function buildTourMarkerHtml(tour: Hotel["tours"][number], hotel: Hotel, isActiv
   `;
 }
 
+function buildFlightArc(from: RoutePoint, to: RoutePoint): FlightArc {
+  const dx = to.lng - from.lng;
+  const dy = to.lat - from.lat;
+  const distance = Math.sqrt(dx * dx + dy * dy);
+  const midpoint = {
+    lat: (from.lat + to.lat) / 2,
+    lng: (from.lng + to.lng) / 2
+  };
+  const normal = distance === 0 ? { lat: 0, lng: 0 } : { lat: dx / distance, lng: -dy / distance };
+  const arcLift = Math.min(Math.max(distance * 0.22, 0.45), 1.4);
+  const control = {
+    lat: midpoint.lat + normal.lat * arcLift,
+    lng: midpoint.lng + normal.lng * arcLift
+  };
+
+  const path = Array.from({ length: 32 }, (_, index) => {
+    const t = index / 31;
+    const oneMinusT = 1 - t;
+    return {
+      lat:
+        oneMinusT * oneMinusT * from.lat +
+        2 * oneMinusT * t * control.lat +
+        t * t * to.lat,
+      lng:
+        oneMinusT * oneMinusT * from.lng +
+        2 * oneMinusT * t * control.lng +
+        t * t * to.lng
+    };
+  });
+
+  const midIndex = Math.floor(path.length / 2);
+  const prev = path[Math.max(0, midIndex - 1)];
+  const next = path[Math.min(path.length - 1, midIndex + 1)];
+  const heading = (Math.atan2(next.lng - prev.lng, next.lat - prev.lat) * 180) / Math.PI;
+
+  return {
+    path,
+    midpoint: path[midIndex],
+    heading
+  };
+}
+
 export function MapCanvas({
   hotels,
   selectedHotelIds,
@@ -275,6 +323,7 @@ export function MapCanvas({
   const hotelMarkersRef = useRef<Map<string, HtmlMarkerHandle>>(new Map());
   const tourMarkersRef = useRef<HtmlMarkerHandle[]>([]);
   const chipMarkersRef = useRef<google.maps.Marker[]>([]);
+  const planeMarkersRef = useRef<google.maps.Marker[]>([]);
   const routeMainRef = useRef<google.maps.Polyline | null>(null);
   const routeGlowRef = useRef<google.maps.Polyline | null>(null);
   const animationRef = useRef<number | null>(null);
@@ -451,6 +500,8 @@ export function MapCanvas({
 
     chipMarkersRef.current.forEach((marker) => marker.setMap(null));
     chipMarkersRef.current = [];
+    planeMarkersRef.current.forEach((marker) => marker.setMap(null));
+    planeMarkersRef.current = [];
 
     if (animationRef.current) {
       window.clearInterval(animationRef.current);
@@ -461,22 +512,19 @@ export function MapCanvas({
       return;
     }
 
+    const flightArcs =
+      transportMode === "vuelo"
+        ? selectedHotels.slice(0, -1).map((hotel, index) =>
+            buildFlightArc(
+              { lat: hotel.lat, lng: hotel.lng },
+              { lat: selectedHotels[index + 1].lat, lng: selectedHotels[index + 1].lng }
+            )
+          )
+        : [];
+
     const path =
       transportMode === "vuelo"
-        ? selectedHotels.flatMap((hotel, index, allHotels) => {
-            if (index === allHotels.length - 1) {
-              return [{ lat: hotel.lat, lng: hotel.lng }];
-            }
-
-            const nextHotel = allHotels[index + 1];
-            const midLat = (hotel.lat + nextHotel.lat) / 2 + 1.6;
-            const midLng = (hotel.lng + nextHotel.lng) / 2;
-            return [
-              { lat: hotel.lat, lng: hotel.lng },
-              { lat: midLat, lng: midLng },
-              { lat: nextHotel.lat, lng: nextHotel.lng }
-            ];
-          })
+        ? flightArcs.flatMap((arc, index) => (index === 0 ? arc.path : arc.path.slice(1)))
         : routePath.length > 1
           ? routePath
           : selectedHotels.map((hotel) => ({ lat: hotel.lat, lng: hotel.lng }));
@@ -484,34 +532,34 @@ export function MapCanvas({
     routeGlowRef.current = new google.maps.Polyline({
       map: mapRef.current,
       path,
-      strokeColor: transportMode === "vuelo" ? "#7aa6bb" : "#d7a364",
-      strokeOpacity: 0.24,
-      strokeWeight: transportMode === "vuelo" ? 8 : 10,
-      geodesic: transportMode === "vuelo"
+      strokeColor: transportMode === "vuelo" ? "#8eb8ca" : "#d7a364",
+      strokeOpacity: transportMode === "vuelo" ? 0.16 : 0.24,
+      strokeWeight: transportMode === "vuelo" ? 6 : 10,
+      geodesic: false
     });
 
     routeMainRef.current = new google.maps.Polyline({
       map: mapRef.current,
       path,
-      strokeColor: transportMode === "vuelo" ? "#4e7a92" : "#b9742f",
-      strokeOpacity: transportMode === "vuelo" ? 0.92 : 0.84,
-      strokeWeight: transportMode === "vuelo" ? 4 : 5,
-      geodesic: transportMode === "vuelo",
+      strokeColor: transportMode === "vuelo" ? "#6f9eb5" : "#b9742f",
+      strokeOpacity: transportMode === "vuelo" ? 0.74 : 0.84,
+      strokeWeight: transportMode === "vuelo" ? 3 : 5,
+      geodesic: false,
       icons: [
         {
           icon: {
             path: transportMode === "vuelo" ? "M -1,0 1,0" : "M 0,-1 0,1",
-            strokeOpacity: 0.8,
-            strokeColor: transportMode === "vuelo" ? "#d8eef7" : "#f2d7b0",
-            scale: transportMode === "vuelo" ? 4 : 3.4
+            strokeOpacity: transportMode === "vuelo" ? 0.42 : 0.8,
+            strokeColor: transportMode === "vuelo" ? "#dff2fb" : "#f2d7b0",
+            scale: transportMode === "vuelo" ? 2.8 : 3.4
           },
           offset: "0%",
-          repeat: transportMode === "vuelo" ? "24px" : "18px"
+          repeat: transportMode === "vuelo" ? "0" : "18px"
         }
       ]
     });
 
-    routeLegs.forEach((leg) => {
+    routeLegs.forEach((leg, index) => {
       const fromHotel = hotels.find((hotel) => hotel.id === leg.fromHotelId);
       const toHotel = hotels.find((hotel) => hotel.id === leg.toHotelId);
 
@@ -521,10 +569,16 @@ export function MapCanvas({
 
       const chipMarker = new google.maps.Marker({
         map: mapRef.current,
-        position: {
-          lat: (fromHotel.lat + toHotel.lat) / 2,
-          lng: (fromHotel.lng + toHotel.lng) / 2
-        },
+        position:
+          transportMode === "vuelo" && flightArcs[index]
+            ? {
+                lat: flightArcs[index].midpoint.lat + 0.18,
+                lng: flightArcs[index].midpoint.lng
+              }
+            : {
+                lat: (fromHotel.lat + toHotel.lat) / 2,
+                lng: (fromHotel.lng + toHotel.lng) / 2
+              },
         clickable: false,
         icon: {
           url:
@@ -543,6 +597,29 @@ export function MapCanvas({
       });
 
       chipMarkersRef.current.push(chipMarker);
+
+      if (transportMode === "vuelo" && flightArcs[index]) {
+        const planeMarker = new google.maps.Marker({
+          map: mapRef.current,
+          position: flightArcs[index].midpoint,
+          clickable: false,
+          icon: {
+            path:
+              "M 0 -2.8 L 0.9 -0.5 L 3.8 0 L 3.8 0.8 L 0.8 0.55 L 0.4 2.8 L -0.4 2.8 L -0.8 0.55 L -3.8 0.8 L -3.8 0 L -0.9 -0.5 Z",
+            fillColor: "#f7fbfd",
+            fillOpacity: 0.98,
+            strokeColor: "#6f9eb5",
+            strokeOpacity: 0.95,
+            strokeWeight: 0.8,
+            scale: 3.1,
+            rotation: flightArcs[index].heading + 90,
+            anchor: new google.maps.Point(0, 0)
+          },
+          zIndex: 360
+        });
+
+        planeMarkersRef.current.push(planeMarker);
+      }
     });
 
     let offset = 0;
@@ -555,7 +632,7 @@ export function MapCanvas({
       const icons = routeMainRef.current.get("icons");
       icons[0].offset = `${offset}%`;
       routeMainRef.current.set("icons", icons);
-    }, 80);
+    }, transportMode === "vuelo" ? 140 : 80);
 
     return () => {
       if (animationRef.current) {
