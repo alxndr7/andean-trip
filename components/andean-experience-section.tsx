@@ -637,7 +637,7 @@ export function AndeanExperienceSection({
   const handleTourSelect = (tourId: string) => {
     const hotel = selectedHotel;
     setSelectedTourId(tourId);
-    setDetailTourId(tourId);
+    setDetailTourId(null);
     setJourneyActive(false);
     setJourneyCompleted(false);
     setVehicleProgress(0);
@@ -704,10 +704,6 @@ export function AndeanExperienceSection({
     if (journeyActive) {
       return;
     }
-
-    if (selectedTour) {
-      setDetailTourId(selectedTour.id);
-    }
     setHighlightedStopId(stop.id);
     setActivePoiId(stop.id);
     mapRef.current?.flyTo({
@@ -746,9 +742,39 @@ export function AndeanExperienceSection({
     () => (activePoiId ? journeyPoints.findIndex((stop) => stop.id === activePoiId) : -1),
     [activePoiId, journeyPoints]
   );
+  const storyFocusIndex = useMemo(() => {
+    if (!journeyPoints.length) {
+      return 0;
+    }
+
+    if (activePoiIndex >= 0) {
+      return activePoiIndex;
+    }
+
+    if (revealedStopIds.length) {
+      const lastRevealedIndex = journeyPoints.findIndex(
+        (stop) => stop.id === revealedStopIds[revealedStopIds.length - 1]
+      );
+      return lastRevealedIndex >= 0 ? lastRevealedIndex : 0;
+    }
+
+    return 0;
+  }, [activePoiIndex, journeyPoints, revealedStopIds]);
+  const storyPanelPois = useMemo(
+    () => journeyPoints.slice(storyFocusIndex, storyFocusIndex + 2),
+    [journeyPoints, storyFocusIndex]
+  );
+  const shellClassName = [
+    "experience-shell",
+    selectedTour ? "is-story-mode" : "",
+    journeyActive ? "is-journey-mode" : "",
+    detailTour ? "has-detail-screen" : ""
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <section className="experience-section">
-      <div className="experience-shell">
+      <div className={shellClassName}>
         <div className="experience-map-stage">
           {mapboxToken ? (
             <Map
@@ -1038,7 +1064,7 @@ export function AndeanExperienceSection({
             </div>
           )}
 
-          {selectedHotel ? (
+          {selectedHotel && !journeyActive ? (
             <div className="experience-hotel-overlay">
               <div className="experience-hotel-overlay-copy">
                 <span className="experience-kicker">Selected hotel</span>
@@ -1075,7 +1101,7 @@ export function AndeanExperienceSection({
             </div>
           ) : null}
 
-          {selectedHotelImage && selectedHotel ? (
+          {selectedHotelImage && selectedHotel && !journeyActive ? (
             <div className="experience-map-hero-preview">
               <MediaImage
                 alt={`${selectedHotel.city} hero`}
@@ -1201,7 +1227,11 @@ export function AndeanExperienceSection({
           ) : null}
         </div>
 
-        <aside className={`experience-side-panel ${detailTour ? "is-detail" : ""}`}>
+        <aside
+          className={`experience-side-panel ${selectedTour ? "is-story" : ""} ${
+            journeyActive ? "is-collapsed" : ""
+          }`}
+        >
           {!selectedHotel ? (
             <div className="experience-empty-state">
               <span className="experience-kicker">Explore Peru</span>
@@ -1210,37 +1240,174 @@ export function AndeanExperienceSection({
                 The map is the entry point. Choose a base, then preview the experiences around it.
               </p>
             </div>
-          ) : detailTour ? (
-            <div className="experience-side-detail">
+          ) : selectedTour ? (
+            <div className="experience-story-panel">
+              <div className="experience-story-panel-header">
+                <span className="experience-kicker">Journey story</span>
+                <h3>{selectedTour.name}</h3>
+                <p>
+                  {selectedTour.routeNarrative ??
+                    "Follow the places, landscapes and transitions that shape this route before the final arrival."}
+                </p>
+              </div>
+
+              <div className="experience-story-panel-rail">
+                {storyPanelPois.map((stop, index) => (
+                  <button
+                    className={`experience-story-card ${
+                      highlightedStopId === stop.id ? "is-active" : ""
+                    }`}
+                    key={stop.id}
+                    onClick={() => handleStopSelect(stop)}
+                    ref={(node) => {
+                      stopRefs.current[stop.id] = node;
+                    }}
+                    type="button"
+                  >
+                    <div className="experience-story-card-order">{storyFocusIndex + index + 1}</div>
+                    <MediaImage
+                      alt={stop.name}
+                      className="experience-story-card-image"
+                      fallbackIcon="Stop"
+                      fallbackLabel={stop.name}
+                      height={110}
+                      src={stop.image}
+                      width={320}
+                    />
+                    <div className="experience-story-card-copy">
+                      <div className="experience-story-card-head">
+                        <strong>{stop.name}</strong>
+                        <small>{stop.estimatedTime}</small>
+                      </div>
+                      {isRoutePoi(stop) ? (
+                        <span className="experience-story-card-type">
+                          {stop.type} · {stop.shortLabel}
+                        </span>
+                      ) : null}
+                      <p>{stop.description}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="experience-story-panel-footer">
+                <span>
+                  Stop {Math.min(storyFocusIndex + 1, journeyPoints.length)} of {journeyPoints.length}
+                </span>
+                <button
+                  className="experience-secondary-button"
+                  onClick={() => openTourDetail(selectedTour.id)}
+                  type="button"
+                >
+                  View details
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="experience-side-header">
+                <MediaImage
+                  alt={selectedHotel.city}
+                  className="experience-side-header-image"
+                  fallbackIcon="Stay"
+                  fallbackLabel={selectedHotel.city}
+                  height={132}
+                  src={selectedHotel.images[0]}
+                  width={188}
+                />
+                <div>
+                  <span className="experience-kicker">{selectedHotel.region}</span>
+                  <h3>{selectedHotel.name}</h3>
+                  <p>{selectedHotel.description}</p>
+                </div>
+              </div>
+
+              <div className="experience-tour-list">
+                {selectedHotel.tours.map((tour) => {
+                  const isSelected = selectedTourId === tour.id;
+
+                  return (
+                    <article
+                      className={`experience-tour-card ${isSelected ? "is-selected" : ""}`}
+                      key={tour.id}
+                    >
+                      <button
+                        className="experience-tour-card-media-button"
+                        onClick={() => handleTourSelect(tour.id)}
+                        type="button"
+                      >
+                        <MediaImage
+                          alt={tour.name}
+                          className="experience-tour-card-image"
+                          fallbackIcon="Tour"
+                          fallbackLabel={tour.name}
+                          height={110}
+                          src={tour.heroImage}
+                          width={110}
+                        />
+                      </button>
+                      <div className="experience-tour-card-copy">
+                        <div className="experience-tour-card-head">
+                          <h4>{tour.name}</h4>
+                          <span>{tour.durationHours}h</span>
+                        </div>
+                        <div className="experience-tour-card-tags">
+                          <span>{getTourTypeLabel(tour.type)}</span>
+                          <span>{tour.tags.slice(0, 2).join(" · ")}</span>
+                        </div>
+                        <p>{tour.shortDescription}</p>
+                        <div className="experience-tour-card-actions">
+                          <button
+                            className="experience-secondary-button"
+                            onClick={() => handleTourSelect(tour.id)}
+                            type="button"
+                          >
+                            {selectedTourId === tour.id ? "Open tour" : "Explore tour"}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </aside>
+
+        {detailTour ? (
+          <div className="experience-detail-screen">
+            <div className="experience-detail-screen-topbar">
               <button
                 className="experience-secondary-button experience-back-button"
                 onClick={() => setDetailTourId(null)}
                 type="button"
               >
-                Back to tours
+                Back to journey
               </button>
+            </div>
+            <div className="experience-detail-screen-hero">
               <MediaImage
                 alt={detailTour.name}
-                className="experience-side-detail-hero"
+                className="experience-detail-screen-hero-image"
                 fallbackIcon="Tour"
                 fallbackLabel={detailTour.name}
-                height={260}
+                height={640}
                 src={detailTour.heroImage}
-                width={520}
+                width={1400}
               />
-              <div className="experience-tour-drawer-content">
-                <div className="experience-tour-drawer-header">
-                  <div>
-                    <span className="experience-kicker">Experience preview</span>
-                    <h2>{detailTour.name}</h2>
-                    <p>{detailTour.emotionalDescription}</p>
-                  </div>
-                  <div className="experience-tour-drawer-meta">
-                    <span>{detailTour.durationHours}h</span>
-                    <span>{getTourTypeLabel(detailTour.type)}</span>
-                  </div>
+              <div className="experience-detail-screen-hero-copy">
+                <span className="experience-kicker">Immersive experience</span>
+                <h2>{detailTour.name}</h2>
+                <p>{detailTour.emotionalDescription}</p>
+                <div className="experience-tour-drawer-meta">
+                  <span>{detailTour.durationHours}h</span>
+                  <span>{getTourTypeLabel(detailTour.type)}</span>
                 </div>
+              </div>
+            </div>
 
+            <div className="experience-detail-screen-body">
+              <div className="experience-tour-drawer-content">
                 <section className="experience-tour-drawer-section">
                   <span className="experience-section-label">Gallery</span>
                   <div className="experience-gallery-row">
@@ -1344,7 +1511,13 @@ export function AndeanExperienceSection({
                     onClick={() => playJourneyPreview(journeyCompleted)}
                     type="button"
                   >
-                    {journeyActive ? "Journey playing" : journeyCompleted ? "Replay journey" : vehicleProgress > 0 ? "Resume journey" : "Play journey"}
+                    {journeyActive
+                      ? "Journey playing"
+                      : journeyCompleted
+                        ? "Replay journey"
+                        : vehicleProgress > 0
+                          ? "Resume journey"
+                          : "Play journey"}
                   </button>
                   <button className="experience-primary-button" type="button">
                     Request proposal
@@ -1359,76 +1532,8 @@ export function AndeanExperienceSection({
                 </div>
               </div>
             </div>
-          ) : (
-            <>
-              <div className="experience-side-header">
-                <MediaImage
-                  alt={selectedHotel.city}
-                  className="experience-side-header-image"
-                  fallbackIcon="Stay"
-                  fallbackLabel={selectedHotel.city}
-                  height={132}
-                  src={selectedHotel.images[0]}
-                  width={188}
-                />
-                <div>
-                  <span className="experience-kicker">{selectedHotel.region}</span>
-                  <h3>{selectedHotel.name}</h3>
-                  <p>{selectedHotel.description}</p>
-                </div>
-              </div>
-
-              <div className="experience-tour-list">
-                {selectedHotel.tours.map((tour) => {
-                  const isSelected = selectedTourId === tour.id;
-
-                  return (
-                    <article
-                      className={`experience-tour-card ${isSelected ? "is-selected" : ""}`}
-                      key={tour.id}
-                    >
-                      <button
-                        className="experience-tour-card-media-button"
-                        onClick={() => handleTourSelect(tour.id)}
-                        type="button"
-                      >
-                        <MediaImage
-                          alt={tour.name}
-                          className="experience-tour-card-image"
-                          fallbackIcon="Tour"
-                          fallbackLabel={tour.name}
-                          height={110}
-                          src={tour.heroImage}
-                          width={110}
-                        />
-                      </button>
-                      <div className="experience-tour-card-copy">
-                        <div className="experience-tour-card-head">
-                          <h4>{tour.name}</h4>
-                          <span>{tour.durationHours}h</span>
-                        </div>
-                        <div className="experience-tour-card-tags">
-                          <span>{getTourTypeLabel(tour.type)}</span>
-                          <span>{tour.tags.slice(0, 2).join(" · ")}</span>
-                        </div>
-                        <p>{tour.shortDescription}</p>
-                        <div className="experience-tour-card-actions">
-                          <button
-                            className="experience-secondary-button"
-                            onClick={() => handleTourSelect(tour.id)}
-                            type="button"
-                          >
-                            {selectedTourId === tour.id ? "Open tour" : "Explore tour"}
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </aside>
+          </div>
+        ) : null}
 
       </div>
     </section>
