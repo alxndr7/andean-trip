@@ -29,6 +29,7 @@ interface AndeanExperienceSectionProps {
 
 type RouteMeta = ReturnType<typeof buildRouteMeta>;
 type JourneySpeed = 1 | 2 | 4;
+type UiMode = "explore" | "journey" | "immersive";
 
 function getDistance(a: [number, number], b: [number, number]) {
   const dx = a[0] - b[0];
@@ -290,13 +291,13 @@ export function AndeanExperienceSection({
   const [mapLoaded, setMapLoaded] = useState(false);
   const [journeySpeed, setJourneySpeed] = useState<JourneySpeed>(1);
   const [followCamera, setFollowCamera] = useState(true);
+  const [mode, setMode] = useState<UiMode>("explore");
   const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
   const [selectedTourId, setSelectedTourId] = useState<string | null>(null);
   const [detailTourId, setDetailTourId] = useState<string | null>(null);
   const [hoveredTourId, setHoveredTourId] = useState<string | null>(null);
   const [highlightedStopId, setHighlightedStopId] = useState<string | null>(null);
   const [activePoiId, setActivePoiId] = useState<string | null>(null);
-  const [selectedHotelImage, setSelectedHotelImage] = useState<string | null>(null);
   const [vehicleProgress, setVehicleProgress] = useState(0);
   const [vehicleBearing, setVehicleBearing] = useState(-18);
   const [journeyActive, setJourneyActive] = useState(false);
@@ -341,12 +342,6 @@ export function AndeanExperienceSection({
       transportMode === "auto" ? roadRouteCoordinates ?? undefined : undefined
     );
   }, [journeyPoints, roadRouteCoordinates, selectedHotel, selectedTour, transportMode]);
-
-  useEffect(() => {
-    if (selectedHotel) {
-      setSelectedHotelImage(selectedHotel.images[0] ?? null);
-    }
-  }, [selectedHotel]);
 
   useEffect(() => {
     vehicleProgressRef.current = vehicleProgress;
@@ -617,6 +612,7 @@ export function AndeanExperienceSection({
   };
 
   const handleHotelSelect = (hotelId: string) => {
+    setMode("explore");
     setSelectedHotelId(hotelId);
     setSelectedTourId(null);
     setDetailTourId(null);
@@ -636,6 +632,7 @@ export function AndeanExperienceSection({
 
   const handleTourSelect = (tourId: string) => {
     const hotel = selectedHotel;
+    setMode("explore");
     setSelectedTourId(tourId);
     setDetailTourId(null);
     setJourneyActive(false);
@@ -672,6 +669,7 @@ export function AndeanExperienceSection({
       return;
     }
 
+    setMode("journey");
     if (restart) {
       setVehicleProgress(0);
       setRevealedStopIds([]);
@@ -687,15 +685,17 @@ export function AndeanExperienceSection({
       cameraBearingRef.current = -18;
     }
 
-    setDetailTourId(selectedTour.id);
+    setDetailTourId(null);
     setJourneyActive(true);
   };
 
   const pauseJourneyPreview = () => {
+    setMode("journey");
     setJourneyActive(false);
   };
 
   const openTourDetail = (tourId: string) => {
+    setMode("immersive");
     setDetailTourId(tourId);
     setJourneyActive(false);
   };
@@ -766,9 +766,8 @@ export function AndeanExperienceSection({
   );
   const shellClassName = [
     "experience-shell",
-    selectedTour ? "is-story-mode" : "",
-    journeyActive ? "is-journey-mode" : "",
-    detailTour ? "has-detail-screen" : ""
+    mode === "journey" ? "is-journey-mode" : "",
+    mode === "immersive" ? "has-detail-screen" : ""
   ]
     .filter(Boolean)
     .join(" ");
@@ -1064,7 +1063,7 @@ export function AndeanExperienceSection({
             </div>
           )}
 
-          {selectedHotel && !journeyActive ? (
+          {mode === "explore" && selectedHotel ? (
             <div className="experience-hotel-overlay">
               <div className="experience-hotel-overlay-copy">
                 <span className="experience-kicker">Selected hotel</span>
@@ -1076,46 +1075,42 @@ export function AndeanExperienceSection({
                   View hotel
                 </button>
               </div>
-              <div className="experience-hotel-overlay-thumbs">
-                {selectedHotel.images.slice(0, 3).map((image, index) => (
-                  <button
-                    className={`experience-hotel-thumb ${
-                      selectedHotelImage === image ? "is-active" : ""
-                    }`}
-                    key={`${selectedHotel.id}-${index}`}
-                    onClick={() => setSelectedHotelImage(image)}
-                    type="button"
-                  >
-                    <MediaImage
-                      alt={`${selectedHotel.city} view ${index + 1}`}
-                      className="experience-hotel-thumb-image"
-                      fallbackIcon="Stay"
-                      fallbackLabel={selectedHotel.city}
-                      height={82}
-                      src={image}
-                      width={112}
-                    />
-                  </button>
-                ))}
+              <div className="experience-hotel-overlay-meta">
+                <span>{selectedHotel.region}</span>
+                <span>{selectedHotel.tours.length} tours</span>
               </div>
             </div>
           ) : null}
 
-          {selectedHotelImage && selectedHotel && !journeyActive ? (
-            <div className="experience-map-hero-preview">
-              <MediaImage
-                alt={`${selectedHotel.city} hero`}
-                className="experience-map-hero-preview-image"
-                fallbackIcon="View"
-                fallbackLabel={selectedHotel.city}
-                height={220}
-                src={selectedHotelImage}
-                width={340}
-              />
+          {mode === "explore" && selectedTour ? (
+            <div className="experience-journey-dock">
+              <div className="experience-journey-dock-copy">
+                <span className="experience-kicker">Route preview</span>
+                <strong>{selectedTour.name}</strong>
+                <small>
+                  {selectedTour.durationHours}h · {journeyPoints.length} stops
+                </small>
+              </div>
+              <div className="experience-journey-dock-actions">
+                <button
+                  className="experience-primary-button"
+                  onClick={() => playJourneyPreview(journeyCompleted)}
+                  type="button"
+                >
+                  {journeyCompleted ? "Replay journey" : vehicleProgress > 0 ? "Resume journey" : "Play journey"}
+                </button>
+                <button
+                  className="experience-secondary-button"
+                  onClick={() => openTourDetail(selectedTour.id)}
+                  type="button"
+                >
+                  View details
+                </button>
+              </div>
             </div>
           ) : null}
 
-          {selectedTour && journeyCompleted ? (
+          {mode === "journey" && selectedTour && journeyCompleted ? (
             <div className="experience-arrival-card">
               <MediaImage
                 alt={selectedTour.name}
@@ -1148,12 +1143,12 @@ export function AndeanExperienceSection({
                 </button>
               </div>
             </div>
-          ) : selectedTour ? (
+          ) : mode === "journey" && selectedTour ? (
             <div className="experience-journey-overlay">
               <div className="experience-journey-copy">
                 <div className="experience-journey-copy-head">
                   <span className="experience-kicker">
-                    {journeyActive ? "Journey in progress" : "Journey ready"}
+                    {journeyActive ? "Journey in progress" : "Journey controls"}
                   </span>
                   <div className="experience-journey-meta">
                     <span>{selectedTour.durationHours}h</span>
@@ -1162,11 +1157,7 @@ export function AndeanExperienceSection({
                   </div>
                 </div>
                 <strong>{selectedTour.name}</strong>
-                <p>
-                  {journeyActive
-                    ? "Following the route in 3D while story moments reveal themselves along the way."
-                    : "Preview the transfer, key moments and final arrival before opening the full experience."}
-                </p>
+                <p>{journeyActive ? "Preview running." : "Start, pause or restart the route."}</p>
               </div>
               <div className="experience-journey-actions">
                 {!journeyActive ? (
@@ -1228,9 +1219,9 @@ export function AndeanExperienceSection({
         </div>
 
         <aside
-          className={`experience-side-panel ${selectedTour ? "is-story" : ""} ${
-            journeyActive ? "is-collapsed" : ""
-          }`}
+          className={`experience-side-panel ${mode === "journey" ? "is-story" : ""} ${
+            mode === "journey" ? "is-collapsed" : ""
+          } ${mode === "immersive" ? "is-hidden" : ""}`}
         >
           {!selectedHotel ? (
             <div className="experience-empty-state">
@@ -1240,7 +1231,7 @@ export function AndeanExperienceSection({
                 The map is the entry point. Choose a base, then preview the experiences around it.
               </p>
             </div>
-          ) : selectedTour ? (
+          ) : mode === "journey" && selectedTour ? (
             <div className="experience-story-panel">
               <div className="experience-story-panel-header">
                 <span className="experience-kicker">Journey story</span>
@@ -1374,12 +1365,15 @@ export function AndeanExperienceSection({
           )}
         </aside>
 
-        {detailTour ? (
+        {mode === "immersive" && detailTour ? (
           <div className="experience-detail-screen">
             <div className="experience-detail-screen-topbar">
               <button
                 className="experience-secondary-button experience-back-button"
-                onClick={() => setDetailTourId(null)}
+                onClick={() => {
+                  setDetailTourId(null);
+                  setMode("explore");
+                }}
                 type="button"
               >
                 Back to journey
